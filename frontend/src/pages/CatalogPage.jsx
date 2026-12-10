@@ -72,7 +72,7 @@ export default function CatalogPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari produk, petani, lokasi..."
-            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-10 pr-10 text-sm outline-none ring-[#795548]/20 focus:border-[#795548] focus:ring-2"
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-10 pr-10 text-sm outline-none ring-[#65a30d]/20 focus:border-[#65a30d] focus:ring-2"
           />
           {search && (
             <button
@@ -90,7 +90,7 @@ export default function CatalogPage() {
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium outline-none focus:border-[#795548]"
+          className="rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium outline-none focus:border-[#65a30d]"
         >
           {sortOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -100,16 +100,16 @@ export default function CatalogPage() {
         </select>
       </form>
 
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="mt-5 flex flex-wrap gap-2">
         {categories.map((c) => (
           <button
             key={c}
             type="button"
             onClick={() => setCategory(c)}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
+            className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
               category === c
-                ? 'bg-[#795548] text-white shadow-sm'
-                : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-[#F3F7F4]'
+                ? 'bg-[#65a30d] text-white shadow-sm'
+                : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50'
             }`}
           >
             {c}
@@ -117,20 +117,16 @@ export default function CatalogPage() {
         ))}
       </div>
 
-      <p className="mt-6 text-xs text-gray-500">
-        Menampilkan <strong className="text-gray-800">{filtered.length}</strong> produk
-      </p>
+      <p className="mt-6 text-xs text-gray-500">{filtered.length} produk ditemukan</p>
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((p, i) => (
           <ProductCard key={p.id} product={p} index={i} onAddToCart={handleAddToCart} />
         ))}
       </div>
 
       {filtered.length === 0 && (
-        <div className="mt-16 text-center text-sm text-gray-500">
-          Tidak ada produk yang cocok. Coba ubah filter atau kata kunci.
-        </div>
+        <div className="mt-16 text-center text-sm text-gray-500">Tidak ada produk yang cocok.</div>
       )}
     </div>
   )
