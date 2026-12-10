@@ -5,16 +5,16 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 gsap.registerPlugin(ScrollTrigger)
 
 /**
- * Judul muncul per kata saat discroll (GSAP + ScrollTrigger)
- * Fallback: teks tetap terlihat jika animasi/ScrollTrigger gagal
+ * Judul muncul per kata (GSAP + ScrollTrigger).
+ * Teks SELALU terlihat — animasi hanya memperhalus, tidak hide konten.
  */
 export default function WordReveal({
   text,
   as: Tag = 'h1',
   className = '',
   wordClassName = '',
-  start = 'top 90%',
-  stagger = 0.06,
+  start = 'top 92%',
+  stagger = 0.05,
 }) {
   const ref = useRef(null)
 
@@ -25,39 +25,41 @@ export default function WordReveal({
     const words = el.querySelectorAll('[data-word]')
     if (!words.length) return
 
-    // Pastikan teks tidak tetap invisible jika ScrollTrigger tidak jalan
-    gsap.set(words, { yPercent: 110, opacity: 0, rotateX: -40 })
+    // Mulai dari terlihat (hindari white screen jika ScrollTrigger/Lenis gagal)
+    gsap.set(words, { yPercent: 0, opacity: 1, rotateX: 0 })
 
-    const tween = gsap.to(words, {
-      yPercent: 0,
-      opacity: 1,
-      rotateX: 0,
-      duration: 0.85,
-      ease: 'power3.out',
-      stagger,
-      scrollTrigger: {
-        trigger: el,
-        start,
-        toggleActions: 'play none none none',
+    // Animasi halus dari sedikit di bawah — hanya jika elemen masuk viewport
+    const tween = gsap.fromTo(
+      words,
+      { yPercent: 35, opacity: 0.35 },
+      {
+        yPercent: 0,
+        opacity: 1,
+        duration: 0.7,
+        ease: 'power3.out',
+        stagger,
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: el,
+          start,
+          once: true,
+          toggleActions: 'play none none none',
+        },
       },
-    })
+    )
 
-    // Fallback: jika masih di luar view / trigger gagal, tampilkan setelah tick
+    // Paksa tampil penuh bila setelah 600ms masih redup
     const fallback = window.setTimeout(() => {
-      words.forEach((w) => {
-        if (Number(gsap.getProperty(w, 'opacity')) < 0.5) {
-          gsap.to(w, { yPercent: 0, opacity: 1, rotateX: 0, duration: 0.4, ease: 'power2.out' })
-        }
-      })
-    }, 900)
+      gsap.set(words, { yPercent: 0, opacity: 1, rotateX: 0, clearProps: 'transform' })
+    }, 600)
 
-    // Refresh ScrollTrigger (penting saat pakai Lenis)
     ScrollTrigger.refresh()
 
     return () => {
       window.clearTimeout(fallback)
       tween.scrollTrigger?.kill()
       tween.kill()
+      gsap.set(words, { clearProps: 'all' })
     }
   }, [text, start, stagger])
 
@@ -70,7 +72,7 @@ export default function WordReveal({
           <span
             data-word
             className={`inline-block will-change-transform ${wordClassName}`}
-            style={{ opacity: 1 }}
+            style={{ opacity: 1, transform: 'none' }}
           >
             {word}
             {i < parts.length - 1 ? '\u00A0' : ''}
