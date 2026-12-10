@@ -171,7 +171,7 @@ export default function KebunPage() {
       </div>
 
       {/* List + Map */}
-      <div className="mt-6 grid gap-4 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] lg:gap-5">
+      <div className="mt-6 grid gap-4 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] lg:gap-5 lg:items-start">
         {/* Farm list */}
         <div className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3 sm:px-5">
@@ -251,9 +251,9 @@ export default function KebunPage() {
           </ul>
         </div>
 
-        {/* Map panel */}
-        <div className="flex flex-col gap-3">
-          <div className="relative min-h-[280px] flex-1 overflow-hidden rounded-3xl border border-gray-100 bg-[#e8efe9] shadow-sm sm:min-h-[360px]">
+        {/* Map panel — tinggi eksplisit agar tidak collapse */}
+        <div className="flex w-full flex-col gap-3">
+          <div className="relative h-[320px] w-full overflow-hidden rounded-3xl border border-gray-100 bg-[#e8efe9] shadow-sm sm:h-[380px] lg:h-[480px]">
             {/* Decorative map-like background */}
             <div
               className="absolute inset-0 opacity-90"
@@ -284,7 +284,7 @@ export default function KebunPage() {
                 key={f.id}
                 type="button"
                 onClick={() => setSelectedId(f.id)}
-                className={`absolute flex h-9 w-9 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full border-2 border-white shadow-lg transition ${
+                className={`absolute z-10 flex h-9 w-9 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full border-2 border-white shadow-lg transition ${
                   selected?.id === f.id ? 'scale-110 bg-[#795548] text-white' : 'bg-white text-[#795548]'
                 }`}
                 style={{
@@ -299,7 +299,7 @@ export default function KebunPage() {
 
             {/* Selected farm floating card */}
             {selected && (
-              <div className="absolute bottom-3 left-3 right-3 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-xl backdrop-blur sm:bottom-4 sm:left-4 sm:right-4 sm:p-4">
+              <div className="absolute bottom-3 left-3 right-3 z-20 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-xl backdrop-blur sm:bottom-4 sm:left-4 sm:right-4 sm:p-4">
                 <div className="flex gap-3">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#eef2eb] to-[#c5d9c8] text-[9px] font-medium text-gray-500 sm:h-16 sm:w-16">
                     Foto

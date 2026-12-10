@@ -6,6 +6,7 @@ const badgeStyles = {
   cyan: 'bg-cyan-50 text-cyan-800',
   amber: 'bg-amber-50 text-amber-800',
   teal: 'bg-teal-50 text-teal-800',
+  orange: 'bg-orange-50 text-orange-800',
   white: 'bg-white/90 text-gray-700 border border-gray-200',
 }
 
@@ -98,7 +99,7 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={() => onAddToCart?.(product)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#795548] text-white shadow-md transition hover:bg-[#5d4037]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#65a30d] text-white shadow-md transition hover:bg-[#4d7c0f]"
             aria-label={`Tambah ${name} ke keranjang`}
           >
             <ShoppingCart className="h-4.5 w-4.5" />
