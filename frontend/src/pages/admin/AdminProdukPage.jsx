@@ -10,7 +10,7 @@ export default function AdminProdukPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-16 pt-6 md:px-8 md:pt-8">
       <div className="mb-6 flex items-center gap-3">
-        <Link to="/admin" className="flex items-center gap-1 text-sm text-gray-500 hover:text-[#14452B]">
+        <Link to="/admin" className="flex items-center gap-1 text-sm text-gray-500 hover:text-[#795548]">
           <ArrowLeft className="h-4 w-4" /> Kembali
         </Link>
       </div>
@@ -21,7 +21,7 @@ export default function AdminProdukPage() {
           <h1 className="mt-1 text-2xl font-bold text-[#113B24]">Kelola Produk</h1>
           <p className="mt-1 text-sm text-gray-500">Tambah, edit, atau nonaktifkan produk katalog</p>
         </div>
-        <button className="flex items-center gap-2 rounded-2xl bg-[#14452B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#113B24]">
+        <button className="flex items-center gap-2 rounded-2xl bg-[#795548] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5d4037]">
           <Plus className="h-4 w-4" /> Tambah Produk
         </button>
       </div>

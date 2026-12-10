@@ -72,7 +72,7 @@ export default function CatalogPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari produk, petani, lokasi..."
-            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-10 pr-10 text-sm outline-none ring-[#14452B]/20 focus:border-[#14452B] focus:ring-2"
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-10 pr-10 text-sm outline-none ring-[#795548]/20 focus:border-[#795548] focus:ring-2"
           />
           {search && (
             <button
@@ -90,7 +90,7 @@ export default function CatalogPage() {
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium outline-none focus:border-[#14452B]"
+          className="rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium outline-none focus:border-[#795548]"
         >
           {sortOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -108,7 +108,7 @@ export default function CatalogPage() {
             onClick={() => setCategory(c)}
             className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
               category === c
-                ? 'bg-[#14452B] text-white shadow-sm'
+                ? 'bg-[#795548] text-white shadow-sm'
                 : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-[#F3F7F4]'
             }`}
           >

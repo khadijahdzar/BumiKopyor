@@ -142,7 +142,7 @@ export default function KebunPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari kebun kopyor di daerah Pati..."
-            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none ring-[#14452B]/20 focus:border-[#14452B] focus:ring-2"
+            className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none ring-[#795548]/20 focus:border-[#795548] focus:ring-2"
           />
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -153,7 +153,7 @@ export default function KebunPage() {
               onClick={() => setFilter(f)}
               className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition sm:px-4 ${
                 filter === f
-                  ? 'bg-[#14452B] text-white shadow-sm'
+                  ? 'bg-[#795548] text-white shadow-sm'
                   : 'bg-white text-gray-600 ring-1 ring-gray-200 hover:bg-[#F3F7F4]'
               }`}
             >
@@ -195,7 +195,7 @@ export default function KebunPage() {
                     type="button"
                     onClick={() => setSelectedId(farm.id)}
                     className={`flex w-full gap-3 px-4 py-4 text-left transition sm:gap-4 sm:px-5 ${
-                      active ? 'bg-[#EBF3EE]/80' : 'hover:bg-[#F7F9F6]'
+                      active ? 'bg-[#f5f0ee]/80' : 'hover:bg-[#F7F9F6]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -285,7 +285,7 @@ export default function KebunPage() {
                 type="button"
                 onClick={() => setSelectedId(f.id)}
                 className={`absolute flex h-9 w-9 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full border-2 border-white shadow-lg transition ${
-                  selected?.id === f.id ? 'scale-110 bg-[#14452B] text-white' : 'bg-white text-[#14452B]'
+                  selected?.id === f.id ? 'scale-110 bg-[#795548] text-white' : 'bg-white text-[#795548]'
                 }`}
                 style={{
                   left: `${22 + idx * 16}%`,
@@ -315,7 +315,7 @@ export default function KebunPage() {
                         href={`https://wa.me/${selected.phone.replace(/\D/g, '')}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#14452B] px-2.5 py-1 text-[10px] font-semibold text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#795548] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#5d4037]"
                       >
                         <Phone className="h-3 w-3" />
                         Hubungi
@@ -333,7 +333,7 @@ export default function KebunPage() {
 
           <div className="flex flex-wrap gap-2 text-[10px] text-gray-500 sm:text-[11px]">
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-100">
-              <span className="h-2 w-2 rounded-full bg-[#14452B]" /> Sentra terverifikasi
+              <span className="h-2 w-2 rounded-full bg-[#795548]" /> Sentra terverifikasi
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-100">
               <span className="h-2 w-2 rounded-full bg-[#d89536]" /> Wisata edukasi
@@ -362,7 +362,7 @@ export default function KebunPage() {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a
             href="https://wa.me/6282134008512"
-            className="inline-flex rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-[#14452B] shadow transition hover:bg-[#EBF3EE]"
+            className="inline-flex rounded-2xl bg-[#65a30d] px-5 py-3 text-sm font-semibold text-white shadow transition hover:bg-[#4d7c0f]"
           >
             Jadwalkan Kunjungan Kebun
           </a>

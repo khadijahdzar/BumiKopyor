@@ -91,7 +91,7 @@ export default function CheckoutPage() {
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
             to="/produk"
-            className="rounded-2xl bg-[#14452B] px-5 py-2.5 text-sm font-semibold text-white"
+            className="rounded-2xl bg-[#795548] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#5d4037]"
           >
             Belanja lagi
           </Link>
@@ -118,11 +118,11 @@ export default function CheckoutPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-400 sm:text-xs">
-          <Link to="/keranjang" className="rounded-full bg-gray-100 px-2.5 py-1 hover:text-[#14452B]">
+          <Link to="/keranjang" className="rounded-full bg-gray-100 px-2.5 py-1 hover:text-[#795548]">
             1. Keranjang
           </Link>
           <span>→</span>
-          <span className="rounded-full bg-[#14452B] px-2.5 py-1 text-white">2. Checkout</span>
+          <span className="rounded-full bg-[#795548] px-2.5 py-1 text-white">2. Checkout</span>
           <span className="hidden sm:inline">→</span>
           <span className="hidden rounded-full bg-gray-100 px-2.5 py-1 sm:inline">3. Selesai</span>
         </div>
@@ -148,7 +148,7 @@ export default function CheckoutPage() {
               </div>
               <button
                 type="button"
-                className="shrink-0 text-xs font-semibold text-[#14452B] hover:underline"
+                className="shrink-0 text-xs font-semibold text-[#795548] hover:underline"
                 onClick={() =>
                   setAddress((a) => ({
                     ...a,
@@ -201,7 +201,7 @@ export default function CheckoutPage() {
                   key={s.id}
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
                     shippingId === s.id
-                      ? 'border-[#14452B] bg-[#EBF3EE]/50'
+                      ? 'border-[#795548] bg-[#f5f0ee]/80'
                       : 'border-gray-100 hover:border-gray-200'
                   }`}
                 >
@@ -210,13 +210,13 @@ export default function CheckoutPage() {
                     name="shipping"
                     checked={shippingId === s.id}
                     onChange={() => setShippingId(s.id)}
-                    className="mt-1 accent-[#14452B]"
+                    className="mt-1 accent-[#795548]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-gray-900">{s.name}</span>
                       {s.badge && (
-                        <span className="rounded-full bg-[#14452B] px-2 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded-full bg-[#795548] px-2 py-0.5 text-[10px] font-bold text-white">
                           {s.badge}
                         </span>
                       )}
@@ -240,7 +240,7 @@ export default function CheckoutPage() {
                   key={p.id}
                   className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${
                     paymentId === p.id
-                      ? 'border-[#14452B] bg-[#EBF3EE]/50'
+                      ? 'border-[#795548] bg-[#f5f0ee]/80'
                       : 'border-gray-100 hover:border-gray-200'
                   }`}
                 >
@@ -249,9 +249,9 @@ export default function CheckoutPage() {
                     name="payment"
                     checked={paymentId === p.id}
                     onChange={() => setPaymentId(p.id)}
-                    className="accent-[#14452B]"
+                    className="accent-[#795548]"
                   />
-                  <p.icon className="h-4 w-4 shrink-0 text-[#14452B]" />
+                  <p.icon className="h-4 w-4 shrink-0 text-[#795548]" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-gray-900">{p.name}</p>
                     <p className="text-[11px] text-gray-500">{p.detail}</p>
@@ -293,7 +293,7 @@ export default function CheckoutPage() {
               type="button"
               whileTap={{ scale: 0.98 }}
               onClick={handlePlaceOrder}
-              className="mt-5 w-full rounded-2xl bg-[#14452B] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#113B24]"
+              className="mt-5 w-full rounded-2xl bg-[#795548] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#5d4037]"
             >
               Buat Pesanan · {formatPrice(grandTotal)}
             </motion.button>
@@ -327,7 +327,7 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={handlePlaceOrder}
-            className="rounded-xl bg-[#14452B] px-5 py-2.5 text-sm font-semibold text-white"
+            className="rounded-xl bg-[#795548] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#5d4037]"
           >
             Buat Pesanan
           </button>

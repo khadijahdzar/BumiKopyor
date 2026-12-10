@@ -29,14 +29,14 @@ export default function LoginPage() {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/"
-            className="rounded-2xl bg-[#14452B] px-5 py-2.5 text-sm font-semibold text-white"
+            className="rounded-2xl bg-[#795548] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#5d4037]"
           >
             Ke Beranda
           </Link>
           {user?.role === 'admin' && (
             <Link
               to="/admin"
-              className="rounded-2xl border border-[#14452B]/20 bg-white px-5 py-2.5 text-sm font-semibold text-[#14452B]"
+              className="rounded-2xl border border-[#795548]/25 bg-white px-5 py-2.5 text-sm font-semibold text-[#795548]"
             >
               Dashboard Admin
             </Link>
@@ -136,7 +136,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="user@bumikopyor.id atau admin@..."
-                  className="w-full rounded-2xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-4 text-sm outline-none ring-[#14452B]/20 focus:border-[#14452B] focus:bg-white focus:ring-2"
+                  className="w-full rounded-2xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-4 text-sm outline-none ring-[#795548]/20 focus:border-[#795548] focus:bg-white focus:ring-2"
                 />
               </div>
             </div>
@@ -153,7 +153,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Bebas (demo)"
-                  className="w-full rounded-2xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-4 text-sm outline-none ring-[#14452B]/20 focus:border-[#14452B] focus:bg-white focus:ring-2"
+                  className="w-full rounded-2xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-4 text-sm outline-none ring-[#795548]/20 focus:border-[#795548] focus:bg-white focus:ring-2"
                 />
               </div>
             </div>
@@ -165,7 +165,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#14452B] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#113B24] disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#795548] py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#5d4037] disabled:opacity-60"
             >
               {loading ? 'Memproses...' : 'Masuk'}
               {!loading && <ArrowRight className="h-4 w-4" />}
@@ -193,7 +193,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => quickLogin('admin')}
-              className="flex items-center justify-center gap-2 rounded-2xl border border-[#14452B]/20 bg-[#EBF3EE] py-3 text-sm font-semibold text-[#14452B] transition hover:bg-[#dce9df]"
+              className="flex items-center justify-center gap-2 rounded-2xl border border-[#795548]/25 bg-[#f5f0ee] py-3 text-sm font-semibold text-[#795548] transition hover:bg-[#ebe4e0]"
             >
               <Shield className="h-4 w-4" />
               Admin

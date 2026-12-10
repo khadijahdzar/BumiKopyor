@@ -98,7 +98,7 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={() => onAddToCart?.(product)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#14452B] text-white shadow-md transition hover:bg-[#113B24]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#795548] text-white shadow-md transition hover:bg-[#5d4037]"
             aria-label={`Tambah ${name} ke keranjang`}
           >
             <ShoppingCart className="h-4.5 w-4.5" />

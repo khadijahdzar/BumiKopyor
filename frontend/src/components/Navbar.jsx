@@ -73,8 +73,8 @@ export default function Navbar() {
                 className={({ isActive }) =>
                   `rounded-full px-3.5 py-2 text-[13px] font-semibold transition ${
                     isActive
-                      ? 'bg-[#14452B] text-white shadow-sm'
-                      : 'text-gray-600 hover:bg-[#14452B]/08 hover:text-[#14452B]'
+                      ? 'bg-[#795548] text-white shadow-sm'
+                      : 'text-gray-600 hover:bg-[#795548]/10 hover:text-[#795548]'
                   }`
                 }
               >
@@ -86,7 +86,7 @@ export default function Navbar() {
           <div className="flex items-center gap-1.5 pl-1">
             <Link
               to="/keranjang"
-              className="relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-[#113B24] transition hover:bg-[#14452B]/10"
+              className="relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-[#113B24] transition hover:bg-[#795548]/10"
               aria-label={`Keranjang, ${cartCount} item`}
             >
               <ShoppingCart className="h-4 w-4" />
@@ -103,7 +103,7 @@ export default function Navbar() {
                   {user.name}
                 </span>
                 {isAdmin && (
-                  <Link to="/admin" className="rounded-full bg-[#113B24] px-3 py-1.5 text-xs font-semibold text-white">
+                  <Link to="/admin" className="rounded-full bg-[#795548] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#5d4037]">
                     Dashboard
                   </Link>
                 )}
@@ -120,13 +120,13 @@ export default function Navbar() {
               <div className="flex items-center gap-1">
                 <Link
                   to="/masuk"
-                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-[#14452B]/08"
+                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-[#795548]/10"
                 >
                   Masuk
                 </Link>
                 <Link
                   to="/masuk"
-                  className="rounded-full bg-[#14452B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#113B24]"
+                  className="rounded-full bg-[#795548] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#5d4037]"
                 >
                   Login
                 </Link>

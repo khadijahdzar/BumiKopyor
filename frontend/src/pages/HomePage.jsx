@@ -69,14 +69,14 @@ export default function HomePage() {
             >
               <Link
                 to="/produk"
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#14452B] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#14452B]/25 transition hover:bg-[#113B24]"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#795548] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#795548]/25 transition hover:bg-[#5d4037]"
               >
                 Lihat Produk
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/kebun"
-                className="inline-flex items-center gap-2 rounded-2xl border border-[#14452B]/20 bg-white px-6 py-3.5 text-sm font-semibold text-[#14452B] transition hover:bg-[#F3F7F4]"
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#795548]/25 bg-white px-6 py-3.5 text-sm font-semibold text-[#795548] transition hover:bg-[#f5f0ee]"
               >
                 Jelajahi Kebun
               </Link>
@@ -181,7 +181,7 @@ export default function HomePage() {
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#28633d]">Produk Unggulan</p>
               <WordReveal text="Pilihan Kopyor Terbaik Minggu Ini" className="mt-2 text-2xl font-bold tracking-tight text-[#113B24] sm:text-3xl" />
             </div>
-            <Link to="/produk" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#14452B] hover:underline">
+            <Link to="/produk" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#795548] hover:underline">
               Lihat semua <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -205,7 +205,7 @@ export default function HomePage() {
             Bergabung dengan ekosistem kopyor digital — panen lebih pasti, harga lebih adil, pasar lebih luas.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/kebun" className="rounded-2xl bg-white px-6 py-3 text-sm font-semibold text-[#14452B] shadow transition hover:bg-[#EBF3EE]">
+            <Link to="/kebun" className="rounded-2xl bg-[#65a30d] px-6 py-3 text-sm font-semibold text-white shadow transition hover:bg-[#4d7c0f]">
               Daftar sebagai Petani
             </Link>
             <Link to="/produk" className="rounded-2xl border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20">
