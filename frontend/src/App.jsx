@@ -10,6 +10,8 @@ import AdminPage from './pages/AdminPage'
 import LoginPage from './pages/LoginPage'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
+import ProductDetailPage from './pages/ProductDetailPage'
+import EdukasiDetailPage from './pages/EdukasiDetailPage'
 
 // Halaman Admin Baru
 import AdminProdukPage from './pages/admin/AdminProdukPage'
@@ -29,8 +31,10 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/produk" element={<CatalogPage />} />
               <Route path="/katalog" element={<CatalogPage />} />
+              <Route path="/produk/:id" element={<ProductDetailPage />} />
               <Route path="/kebun" element={<KebunPage />} />
               <Route path="/edukasi" element={<EdukasiPage />} />
+              <Route path="/edukasi/:id" element={<EdukasiDetailPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/admin/produk" element={<AdminProdukPage />} />
               <Route path="/admin/mitra" element={<AdminMitraPage />} />

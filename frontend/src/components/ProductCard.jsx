@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Heart, Star, ShoppingCart, MapPin } from 'lucide-react'
 
@@ -12,6 +13,7 @@ const badgeStyles = {
 
 export default function ProductCard({ product, index = 0, onAddToCart }) {
   const {
+    id,
     name,
     description,
     price,
@@ -25,6 +27,7 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
     location,
     stockStatus,
     imageLabel,
+    image,
   } = product
 
   const formatPrice = (n) =>
@@ -43,8 +46,19 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
       whileHover={{ y: -6, transition: { duration: 0.25 } }}
       className="group flex h-full flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-[0_4px_24px_rgba(17,59,36,0.04)]"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#eef2eb] to-[#dce9df]">
-        <div className="flex h-full w-full items-center justify-center p-6 text-center text-sm font-medium text-gray-500">
+      <Link to={`/produk/${id}`} className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#eef2eb] to-[#dce9df]">
+        {image ? (
+          <img
+            src={image}
+            alt={name}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none'
+              e.currentTarget.nextElementSibling?.classList.remove('hidden')
+            }}
+          />
+        ) : null}
+        <div className={`flex h-full w-full items-center justify-center p-6 text-center text-sm font-medium text-gray-500 ${image ? 'hidden' : ''}`}>
           {imageLabel || name}
         </div>
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
@@ -61,6 +75,7 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
           type="button"
           className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-gray-400 opacity-0 shadow-sm transition group-hover:opacity-100 hover:text-red-500"
           aria-label="Wishlist"
+          onClick={(e) => e.preventDefault()}
         >
           <Heart className="h-4 w-4" />
         </button>
@@ -69,7 +84,7 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
             Pre-Order
           </span>
         )}
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="mb-2 flex items-center gap-1 text-xs text-gray-500">
@@ -78,7 +93,9 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
           <span>({reviews})</span>
         </div>
 
-        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#111827]">{name}</h3>
+        <Link to={`/produk/${id}`}>
+          <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#111827] hover:text-[#14452B]">{name}</h3>
+        </Link>
         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-gray-500">{description}</p>
 
         <div className="mt-3 flex items-center gap-1 text-[11px] text-gray-500">
