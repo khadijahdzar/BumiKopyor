@@ -1,6 +1,6 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Package, Users, ShoppingBag, TrendingUp } from 'lucide-react'
+import { Package, Users, ShoppingBag, TrendingUp, BookOpen } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import WordReveal from '../components/WordReveal'
 
@@ -13,6 +13,7 @@ const stats = [
 
 export default function AdminPage() {
   const { isAdmin, user } = useAuth()
+  const navigate = useNavigate()
 
   if (!isAdmin) {
     return <Navigate to="/" replace />
@@ -48,13 +49,52 @@ export default function AdminPage() {
       </div>
 
       <div className="mt-10 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
-        <h2 className="text-sm font-bold text-gray-900">Aksi cepat (placeholder)</h2>
-        <ul className="mt-4 space-y-2 text-sm text-gray-600">
-          <li>• Tambah / edit produk katalog</li>
-          <li>• Verifikasi mitra petani baru</li>
-          <li>• Lihat pesanan & status pengiriman</li>
-          <li>• Update konten edukasi</li>
-        </ul>
+        <h2 className="text-sm font-bold text-gray-900">Aksi cepat</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <button
+            onClick={() => navigate('/admin/produk')}
+            className="flex items-start gap-3 rounded-2xl border border-gray-100 bg-[#F8FAF8] p-4 text-left transition hover:border-[#14452B]/30 hover:bg-[#EBF3EE]"
+          >
+            <Package className="mt-0.5 h-5 w-5 shrink-0 text-[#14452B]" />
+            <div>
+              <p className="text-sm font-semibold text-[#113B24]">Kelola Produk</p>
+              <p className="mt-0.5 text-xs text-gray-500">Tambah, edit, atau nonaktifkan produk katalog</p>
+            </div>
+          </button>
+
+          <button
+            onClick={() => navigate('/admin/mitra')}
+            className="flex items-start gap-3 rounded-2xl border border-gray-100 bg-[#F8FAF8] p-4 text-left transition hover:border-[#14452B]/30 hover:bg-[#EBF3EE]"
+          >
+            <Users className="mt-0.5 h-5 w-5 shrink-0 text-[#14452B]" />
+            <div>
+              <p className="text-sm font-semibold text-[#113B24]">Verifikasi Mitra</p>
+              <p className="mt-0.5 text-xs text-gray-500">Setujui atau tolak pendaftaran petani baru</p>
+            </div>
+          </button>
+
+          <button
+            onClick={() => navigate('/admin/pesanan')}
+            className="flex items-start gap-3 rounded-2xl border border-gray-100 bg-[#F8FAF8] p-4 text-left transition hover:border-[#14452B]/30 hover:bg-[#EBF3EE]"
+          >
+            <ShoppingBag className="mt-0.5 h-5 w-5 shrink-0 text-[#14452B]" />
+            <div>
+              <p className="text-sm font-semibold text-[#113B24]">Lihat Pesanan</p>
+              <p className="mt-0.5 text-xs text-gray-500">Pantau status pesanan & pengiriman</p>
+            </div>
+          </button>
+
+          <button
+            onClick={() => navigate('/admin/edukasi')}
+            className="flex items-start gap-3 rounded-2xl border border-gray-100 bg-[#F8FAF8] p-4 text-left transition hover:border-[#14452B]/30 hover:bg-[#EBF3EE]"
+          >
+            <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-[#14452B]" />
+            <div>
+              <p className="text-sm font-semibold text-[#113B24]">Update Edukasi</p>
+              <p className="mt-0.5 text-xs text-gray-500">Kelola artikel & konten edukasi kopyor</p>
+            </div>
+          </button>
+        </div>
         <p className="mt-6 text-xs text-gray-400">
           Backend & CRUD penuh akan ditambahkan di tahap berikutnya.
         </p>
