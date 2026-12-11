@@ -45,7 +45,8 @@ export default function Footer() {
               <li><Link className="hover:text-white" to="/edukasi">Standar Mutu</Link></li>
               <li><Link className="hover:text-white" to="/kebun">Kemitraan Petani</Link></li>
               <li><Link className="hover:text-white" to="/produk">Grosir B2B</Link></li>
-              <li><span aria-disabled="true" title="Dokumen belum tersedia">Syarat & Ketentuan</span></li>
+              <li><Link className="hover:text-white" to="/syarat-ketentuan">Syarat & Ketentuan</Link></li>
+              <li><Link className="hover:text-white" to="/kebijakan-privasi">Kebijakan Privasi</Link></li>
             </ul>
           </div>
 
@@ -71,8 +72,8 @@ export default function Footer() {
         <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-[11px] text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 BumiKopyor Indonesia. Hak cipta dilindungi.</p>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <span aria-disabled="true" title="Dokumen belum tersedia">Privasi</span>
-            <span aria-disabled="true" title="Dokumen belum tersedia">Syarat</span>
+            <Link className="hover:text-white" to="/kebijakan-privasi">Kebijakan Privasi</Link>
+            <Link className="hover:text-white" to="/syarat-ketentuan">Syarat & Ketentuan</Link>
             <Link className="hover:text-white" to="/edukasi">Mutu Kopyor</Link>
           </div>
         </div>

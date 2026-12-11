@@ -85,6 +85,16 @@ export default function Navbar() {
             )}
           </Link>
 
+          <Link
+            to="/profil"
+            className="flex h-9 items-center gap-1.5 rounded-full text-gray-600 transition hover:bg-[#65a30d]/10 hover:text-[#14452B]"
+            aria-label="Profil"
+            title="Profil"
+          >
+            <User className="h-4 w-4" />
+            <span className="hidden text-xs font-semibold sm:inline">Profil</span>
+          </Link>
+
           {user ? (
             <>
               {isAdmin && (

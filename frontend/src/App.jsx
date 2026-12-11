@@ -26,6 +26,8 @@ const CartPage = lazy(() => import('./pages/CartPage'))
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
 const PaymentResultPage = lazy(() => import('./pages/PaymentResultPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
 
 export default function App() {
   return (
@@ -45,6 +47,9 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/daftar" element={<RegisterPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/profil" element={<ProfilePage />} />
+              <Route path="/syarat-ketentuan" element={<LegalPage />} />
+              <Route path="/kebijakan-privasi" element={<LegalPage />} />
               <Route path="/admin/masuk" element={<AdminLoginPage />} />
               <Route element={<RequireAdmin />}>
                 <Route element={<AdminLayout />}>

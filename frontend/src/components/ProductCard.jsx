@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Heart, Star, ShoppingCart, MapPin } from 'lucide-react'
+import { Star, ShoppingCart, MapPin } from 'lucide-react'
 import formatCurrency from '../utils/formatCurrency'
 
 const badgeStyles = {
@@ -67,18 +67,6 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
             </span>
           ))}
         </div>
-        {/* BACKEND TODO:
-            Connect wishlist state to the signed-in user's wishlist API before enabling this control.
-        */}
-        <button
-          type="button"
-          disabled
-          title="Wishlist belum tersedia"
-          className="absolute right-3 top-3 flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-full bg-white/90 text-gray-400 opacity-50 shadow-sm"
-          aria-label={`Wishlist ${name} belum tersedia`}
-        >
-          <Heart className="h-4 w-4" />
-        </button>
         {stockStatus === 'preorder' && (
           <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-[#113B24]/90 px-2.5 py-1 text-[10px] font-bold text-white">
             Pre-Order

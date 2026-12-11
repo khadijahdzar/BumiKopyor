@@ -1,14 +1,12 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowRight, Eye, EyeOff, Leaf, Lock, Mail } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import GoogleAuthButton from '../components/GoogleAuthButton'
 
 export default function LoginPage() {
-  const { login, isAuthenticated, isAdmin } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const from = location.state?.from?.pathname || '/'
+  const { isAuthenticated, isAdmin } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,14 +25,8 @@ export default function LoginPage() {
 
     // BACKEND TODO:
     // Verify credentials through the authentication API, establish a secure session, and return a server-verified user role.
-    const normalized = email.trim().toLowerCase()
     setTimeout(() => {
-      if (normalized.length > 0) {
-        login()
-        navigate(from === '/masuk' || from === '/login' ? '/' : from, { replace: true })
-      } else {
-        setError('Masukkan email untuk login demo.')
-      }
+      setError('Login belum dapat dilakukan karena layanan autentikasi belum terhubung.')
       setLoading(false)
     }, 400)
   }
@@ -104,7 +96,7 @@ export default function LoginPage() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Kata sandi (demo)"
+                    placeholder="Kata sandi"
                     required
                     className="w-full rounded-xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-12 text-sm outline-none transition focus:border-[#14452B] focus:bg-white focus:ring-2 focus:ring-[#14452B]/15"
                   />
@@ -131,8 +123,15 @@ export default function LoginPage() {
               </button>
             </form>
 
+            <div className="my-5 flex items-center gap-3 text-[10px] font-bold tracking-[0.16em] text-gray-400">
+              <span className="h-px flex-1 bg-gray-200" />
+              ATAU
+              <span className="h-px flex-1 bg-gray-200" />
+            </div>
+            <GoogleAuthButton label="Lanjutkan dengan Google" />
+
             <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-400">
-              Login publik masih berupa demo lokal dan selalu membuat sesi pengguna biasa. Validasi kredensial memerlukan backend.
+              Formulir ini belum mengautentikasi pengguna. Login memerlukan layanan autentikasi yang terhubung.
             </p>
             <p className="mt-6 text-center text-sm text-gray-500">
               Belum punya akun? <Link to="/daftar" className="font-semibold text-[#14452B] hover:underline">Daftar sekarang</Link>

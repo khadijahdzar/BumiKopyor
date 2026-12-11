@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Eye, EyeOff, Leaf, Lock, Mail, User } from 'lucide-react'
+import GoogleAuthButton from '../components/GoogleAuthButton'
 
 export default function RegisterPage() {
   const [name, setName] = useState('')
@@ -88,12 +89,25 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              <label className="flex items-start gap-2.5 text-xs leading-relaxed text-gray-600">
+                <input type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0 accent-[#14452B]" />
+                <span>
+                  Saya menyetujui <Link to="/syarat-ketentuan" className="font-semibold text-[#14452B] underline underline-offset-2">Syarat & Ketentuan</Link> dan <Link to="/kebijakan-privasi" className="font-semibold text-[#14452B] underline underline-offset-2">Kebijakan Privasi</Link>.
+                </span>
+              </label>
+
               {error && <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{error}</p>}
 
               <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#14452B] py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#113B24]">
                 Daftar <ArrowRight className="h-4 w-4" />
               </button>
             </form>
+            <div className="my-5 flex items-center gap-3 text-[10px] font-bold tracking-[0.16em] text-gray-400">
+              <span className="h-px flex-1 bg-gray-200" />
+              ATAU
+              <span className="h-px flex-1 bg-gray-200" />
+            </div>
+            <GoogleAuthButton label="Daftar dengan Google" />
             <p className="mt-6 text-center text-sm text-gray-500">
               Sudah punya akun? <Link to="/masuk" className="font-semibold text-[#14452B] hover:underline">Masuk</Link>
             </p>

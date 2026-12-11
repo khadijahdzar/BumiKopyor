@@ -15,21 +15,23 @@ npm run build
 
 - `src/pages/` contains public and admin pages.
 - `src/components/` contains shared navigation, layout, and UI components.
-- `src/context/` contains in-memory authentication and cart state.
+- `src/context/` contains authentication state scaffolding and in-memory cart state.
 - `src/data/` contains local product, article, and admin example data.
 - `public/assets/` contains static images and icons.
 
 ## Current integration boundaries
 
 - Product, farm, article, and admin dashboard data are local examples, not database records.
-- Cart and public login state are held in browser memory and are not persistent.
+- Cart state is held in browser memory and is not persistent. Public login forms do not create an authenticated session.
+- The profile page uses clearly labeled sample data and in-memory edits only. Address management and order history are frontend previews, not database records.
+- Email and Google sign-in forms are UI only and do not authenticate users. Profile, legal pages, and authentication require backend integration before production use.
 - Checkout includes Midtrans method-selection and COD UI only. It does not create an order, open a payment gateway, generate a QR code, or process payment; unavailable submissions preserve the cart.
 - COD eligibility, carrier prices, and fees are not verified. The development-only COD selector and payment-result previews are simulations and never represent real transactions.
 - No Midtrans SDK credentials or Server Key belong in the frontend. A future backend must issue Snap Tokens and provide authoritative order/payment status.
 - Admin routes are guarded in the frontend for navigation only. They are not secure without server-side authentication, role checks, and protected API endpoints.
 - The farm map uses an external OpenStreetMap embed. Verified farm coordinates and map data are not yet available.
 - Forms, uploads, validation, and administrative mutations need server-side validation and API integration before production use.
-- Privacy and terms text is displayed without links until approved legal content and routes are provided.
+- `/syarat-ketentuan` and `/kebijakan-privasi` contain initial legal drafts that must be reviewed and aligned with actual service and data practices before publication.
 
 ## Main routes
 
@@ -37,7 +39,9 @@ npm run build
 - `/produk` — product catalog; `/produk/:id` — product detail
 - `/kebun` — farm map and information
 - `/edukasi` — articles; `/edukasi/:id` — article detail
-- `/masuk` and `/daftar` — public authentication forms
+- `/masuk` and `/login`, `/daftar` and `/register` — public authentication forms; Google buttons are not connected to OAuth
+- `/profil` — frontend-only profile, saved-address, and sample order-history preview
+- `/syarat-ketentuan` and `/kebijakan-privasi` — initial legal drafts
 - `/keranjang` and `/checkout` — cart and frontend-only checkout
 - `/pembayaran/hasil` — payment result placeholder; `?preview=1&status=...` previews are development-only simulations
 - `/admin` — admin area, redirected to `/admin/masuk` without a verified admin session
