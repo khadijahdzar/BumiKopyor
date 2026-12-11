@@ -9,6 +9,7 @@ export default function Layout() {
   useLenis()
   const { pathname } = useLocation()
   const { cartCount, addToCart } = useCart()
+  const isAdminRoute = pathname.startsWith('/admin')
 
   const handleAddToCart = (product, quantity = 1) => {
     if (product?.id != null) addToCart(product, quantity)
@@ -16,12 +17,12 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-[#F7F9F6] text-[#111827]">
-      <Navbar />
-      <main className={pathname === '/' ? '' : 'pt-14 md:pt-24'}>
+      {!isAdminRoute && <Navbar />}
+      <main className={isAdminRoute || pathname === '/' ? '' : 'pt-14 md:pt-24'}>
         <Outlet context={{ cartCount, handleAddToCart }} />
       </main>
-      <Footer />
-      <BottomTabBar />
+      {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <BottomTabBar />}
     </div>
   )
 }
