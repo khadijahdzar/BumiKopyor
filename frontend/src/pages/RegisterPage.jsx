@@ -17,7 +17,8 @@ export default function RegisterPage() {
       return
     }
 
-    // BACKEND TODO: Connect registration to the authentication endpoint when available.
+    // BACKEND TODO:
+    // Validate registration data and email uniqueness on the server, securely store credentials, and create the account session.
     setError('Pendaftaran belum tersedia karena layanan akun belum terhubung.')
   }
 

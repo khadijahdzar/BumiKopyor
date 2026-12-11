@@ -81,6 +81,9 @@ export default function HomePage() {
               transition={{ delay: 0.4 }}
               className="mt-10 flex flex-wrap items-center gap-6"
             >
+              {/* BACKEND TODO:
+                  Load the verified average rating and customer count from review and customer analytics services.
+              */}
               <div>
                 <div className="flex items-center gap-1 text-sm font-bold text-white">
                   <span className="flex gap-0.5 text-[#d89536]">

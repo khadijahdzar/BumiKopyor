@@ -12,17 +12,13 @@ import {
   BadgeCheck,
 } from 'lucide-react'
 import { useCart } from '../context/CartContext'
-
-const formatPrice = (n) =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(n)
+import formatCurrency from '../utils/formatCurrency'
 
 export default function CartPage() {
   const { items, cartCount, cartTotal, updateQuantity, removeFromCart, clearCart } = useCart()
 
+  // BACKEND TODO:
+  // Calculate shipping fees from the delivery address, product temperature requirements, and current carrier rates.
   const shippingEstimate = cartTotal > 0 ? 20000 : 0
   const discount = 0
   const grandTotal = cartTotal + shippingEstimate - discount
@@ -149,7 +145,7 @@ export default function CartPage() {
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-bold text-[#113B24] sm:text-base">
-                          {formatPrice(item.price)}
+                          {formatCurrency(item.price)}
                           <span className="ml-1 text-[10px] font-normal text-gray-400">{item.unit}</span>
                         </p>
                         <div className="flex items-center gap-0.5 rounded-xl border border-gray-200 bg-[#F7F9F6] p-0.5">
@@ -175,7 +171,7 @@ export default function CartPage() {
                         </div>
                       </div>
                       <p className="mt-1.5 text-right text-[11px] text-gray-500">
-                        Subtotal {formatPrice(item.price * item.quantity)}
+                        Subtotal {formatCurrency(item.price * item.quantity)}
                       </p>
                     </div>
                   </div>
@@ -211,24 +207,24 @@ export default function CartPage() {
               <dl className="mt-4 space-y-2.5 text-sm">
                 <div className="flex justify-between text-gray-600">
                   <dt>Total Harga ({cartCount} item)</dt>
-                  <dd className="font-semibold text-gray-900">{formatPrice(cartTotal)}</dd>
+                  <dd className="font-semibold text-gray-900">{formatCurrency(cartTotal)}</dd>
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <dt className="flex items-center gap-1">
                     <Truck className="h-3.5 w-3.5" /> Ongkir (estimasi)
                   </dt>
-                  <dd className="font-semibold text-gray-900">{formatPrice(shippingEstimate)}</dd>
+                  <dd className="font-semibold text-gray-900">{formatCurrency(shippingEstimate)}</dd>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-emerald-600">
                     <dt>Diskon</dt>
-                    <dd className="font-semibold">−{formatPrice(discount)}</dd>
+                    <dd className="font-semibold">−{formatCurrency(discount)}</dd>
                   </div>
                 )}
                 <div className="border-t border-gray-100 pt-3">
                   <div className="flex justify-between">
                     <dt className="font-bold text-gray-900">Total Pembayaran</dt>
-                    <dd className="text-lg font-bold text-[#113B24]">{formatPrice(grandTotal)}</dd>
+                    <dd className="text-lg font-bold text-[#113B24]">{formatCurrency(grandTotal)}</dd>
                   </div>
                 </div>
               </dl>

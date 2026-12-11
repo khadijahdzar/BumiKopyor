@@ -127,6 +127,9 @@ export default function AdminEdukasiPage() {
         </span>
       </div>
 
+      {/* BACKEND TODO:
+          Fetch CMS content, publication state, and reader analytics with loading and error states.
+      */}
       <section aria-label="Daftar artikel edukasi" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {filteredArticles.map((article) => (
           <article key={article.id} className="overflow-hidden rounded-xl border border-[#e7ece7] bg-white shadow-[0_2px_8px_rgba(17,59,36,0.025)]">
@@ -147,6 +150,9 @@ export default function AdminEdukasiPage() {
               <div className="mt-3 flex items-center justify-between border-t border-[#edf1ed] pt-2.5">
                 <span className="inline-flex items-center gap-1 text-[8px] text-[#7c8980]"><Eye className="h-3 w-3" /> {article.readers}</span>
                 <div className="flex gap-1.5">
+                  {/* BACKEND TODO:
+                      Connect preview, draft, publish, edit, delete, and thumbnail upload actions to the CMS and media storage.
+                  */}
                   <button
                     type="button"
                     disabled

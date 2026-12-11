@@ -13,10 +13,13 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
 
   const login = useCallback(() => {
-    // BACKEND TODO: Set the user only from a server-verified session; never trust a client-selected role.
+    // BACKEND TODO:
+    // Authenticate credentials with the server, create a secure session, and use only the server-verified user role.
     setUser(DEMO_PUBLIC_USER)
   }, [])
 
+  // BACKEND TODO:
+  // Revoke the server session/refresh token and expire its secure cookie before clearing local authentication state.
   const logout = useCallback(() => {
     setUser(null)
   }, [])
@@ -36,6 +39,7 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error('useAuth harus dipakai di dalam AuthProvider')

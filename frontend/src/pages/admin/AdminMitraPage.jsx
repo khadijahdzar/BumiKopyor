@@ -92,6 +92,9 @@ export default function AdminMitraPage() {
         </span>
       </div>
 
+      {/* BACKEND TODO:
+          Fetch pending applications and protected document/photo links; verify identity, land size, tree counts, and consented coordinates.
+      */}
       <section aria-label="Daftar calon mitra" className="grid gap-3 lg:grid-cols-2">
         {filteredApplications.map((partner) => (
           <article key={partner.id} className="overflow-hidden rounded-xl border border-[#e7ece7] bg-white shadow-[0_2px_8px_rgba(17,59,36,0.025)]">
@@ -125,6 +128,9 @@ export default function AdminMitraPage() {
                 ))}
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                {/* BACKEND TODO:
+                    Persist approval or rejection decisions with the reviewing admin ID and an auditable reason.
+                */}
                 <button
                   type="button"
                   disabled

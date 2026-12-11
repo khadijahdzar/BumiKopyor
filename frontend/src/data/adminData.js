@@ -1,4 +1,5 @@
-// BACKEND TODO: Replace admin summary and sample lists with role-protected dashboard API responses.
+// BACKEND TODO:
+// Retrieve orders, payment state, fulfillment state, carrier, and tracking data from the authorized order API.
 export const dashboardOrders = [
   {
     id: '#BK-2612-089',
@@ -52,6 +53,8 @@ export const dashboardOrders = [
   },
 ]
 
+// BACKEND TODO:
+// Retrieve pending partner applications and authorized identity, land, tree, photo, and coordinate records from the partner API.
 export const partnerApplications = [
   {
     id: 'partner-1',
@@ -91,6 +94,8 @@ export const partnerApplications = [
   },
 ]
 
+// BACKEND TODO:
+// Retrieve CMS articles, publication state, authors, thumbnails, and reader analytics from the authorized education API.
 export const educationArticles = [
   {
     id: 1,

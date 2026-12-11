@@ -1,6 +1,8 @@
 import { NavLink } from 'react-router-dom'
 import { BookOpen, ClipboardList, LayoutDashboard, Package, Users } from 'lucide-react'
 
+// BACKEND TODO:
+// Replace sample notification badges with role-protected counts for pending orders and partner applications.
 const ITEMS = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, end: true },
   { to: '/admin/produk', label: 'Kelola Produk', icon: Package },

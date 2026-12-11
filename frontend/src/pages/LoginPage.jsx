@@ -25,7 +25,8 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
 
-    // BACKEND TODO: Connect this form to the authentication endpoint; retain demo behavior until then.
+    // BACKEND TODO:
+    // Verify credentials through the authentication API, establish a secure session, and return a server-verified user role.
     const normalized = email.trim().toLowerCase()
     setTimeout(() => {
       if (normalized.length > 0) {
@@ -104,6 +105,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Kata sandi (demo)"
+                    required
                     className="w-full rounded-xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-12 text-sm outline-none transition focus:border-[#14452B] focus:bg-white focus:ring-2 focus:ring-[#14452B]/15"
                   />
                   <button

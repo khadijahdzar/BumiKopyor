@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Heart, Star, ShoppingCart, MapPin } from 'lucide-react'
+import formatCurrency from '../utils/formatCurrency'
 
 const badgeStyles = {
   green: 'bg-[#EBF3EE] text-[#14452B]',
@@ -30,13 +31,6 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
     image,
   } = product
 
-  const formatPrice = (n) =>
-    new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      maximumFractionDigits: 0,
-    }).format(n)
-
   return (
     <motion.article
       initial={{ opacity: 0, y: 36, scale: 0.96 }}
@@ -46,22 +40,24 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
       whileHover={{ y: -6, transition: { duration: 0.25 } }}
       className="group flex h-full flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-[0_4px_24px_rgba(17,59,36,0.04)]"
     >
-      <Link to={`/produk/${id}`} className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#eef2eb] to-[#dce9df]">
-        {image ? (
-          <img
-            src={image}
-            alt={name}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none'
-              e.currentTarget.nextElementSibling?.classList.remove('hidden')
-            }}
-          />
-        ) : null}
-        <div className={`flex h-full w-full items-center justify-center p-6 text-center text-sm font-medium text-gray-500 ${image ? 'hidden' : ''}`}>
-          {imageLabel || name}
-        </div>
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#eef2eb] to-[#dce9df]">
+        <Link to={`/produk/${id}`} className="absolute inset-0 overflow-hidden">
+          {image ? (
+            <img
+              src={image}
+              alt={name}
+              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none'
+                event.currentTarget.nextElementSibling?.classList.remove('hidden')
+              }}
+            />
+          ) : null}
+          <div className={`flex h-full w-full items-center justify-center p-6 text-center text-sm font-medium text-gray-500 ${image ? 'hidden' : ''}`}>
+            {imageLabel || name}
+          </div>
+        </Link>
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
           {badges.map((b) => (
             <span
               key={b.label}
@@ -71,20 +67,24 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
             </span>
           ))}
         </div>
+        {/* BACKEND TODO:
+            Connect wishlist state to the signed-in user's wishlist API before enabling this control.
+        */}
         <button
           type="button"
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-gray-400 opacity-0 shadow-sm transition group-hover:opacity-100 hover:text-red-500"
-          aria-label="Wishlist"
-          onClick={(e) => e.preventDefault()}
+          disabled
+          title="Wishlist belum tersedia"
+          className="absolute right-3 top-3 flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-full bg-white/90 text-gray-400 opacity-50 shadow-sm"
+          aria-label={`Wishlist ${name} belum tersedia`}
         >
           <Heart className="h-4 w-4" />
         </button>
         {stockStatus === 'preorder' && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-[#113B24]/90 px-2.5 py-1 text-[10px] font-bold text-white">
+          <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-[#113B24]/90 px-2.5 py-1 text-[10px] font-bold text-white">
             Pre-Order
           </span>
         )}
-      </Link>
+      </div>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="mb-2 flex items-center gap-1 text-xs text-gray-500">
@@ -107,7 +107,7 @@ export default function ProductCard({ product, index = 0, onAddToCart }) {
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <div>
-            <p className="text-lg font-bold tracking-tight text-[#113B24]">{formatPrice(price)}</p>
+            <p className="text-lg font-bold tracking-tight text-[#113B24]">{formatCurrency(price)}</p>
             <p className="text-[11px] text-gray-500">
               {priceLabel || unitDetail} {unit}
             </p>

@@ -4,31 +4,32 @@ import { motion } from 'motion/react'
 import { ArrowLeft, Star, MapPin, ShoppingCart, Shield, Truck, Leaf, Minus, Plus } from 'lucide-react'
 import { products } from '../data/products'
 import ProductCard from '../components/ProductCard'
+import formatCurrency from '../utils/formatCurrency'
 
 export default function ProductDetailPage() {
   const { id } = useParams()
-  const { handleAddToCart } = useOutletContext() || {}
-  const navigate = useNavigate()
-  const [quantity, setQuantity] = useState(1)
   const product = products.find((item) => String(item.id) === String(id))
 
   if (!product) {
     return <Navigate to="/produk" replace />
   }
 
-  const related = products.filter((item) => item.id !== product.id && item.category === product.category).slice(0, 3)
+  return <ProductDetailContent key={product.id} product={product} />
+}
 
-  const formatPrice = (price) =>
-    new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      maximumFractionDigits: 0,
-    }).format(price)
+function ProductDetailContent({ product }) {
+  const { handleAddToCart } = useOutletContext() || {}
+  const navigate = useNavigate()
+  const [quantity, setQuantity] = useState(1)
+  // BACKEND TODO:
+  // Fetch current stock, price, reviews, and authorized seller details for this product before allowing purchase.
+  const related = products.filter((item) => item.id !== product.id && item.category === product.category).slice(0, 3)
 
   const availability = product.stockStatus === 'preorder' ? 'Pre-order' : 'Tersedia'
 
   const addSelectedQuantity = () => {
-    // BACKEND TODO: Submit the selected product and quantity to the cart API when available.
+    // BACKEND TODO:
+    // Submit the selected product and quantity to the cart API, then let the server validate stock and price.
     handleAddToCart?.(product, quantity)
   }
 
@@ -91,7 +92,7 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="mt-6 border-y border-gray-100 py-5">
-            <p className="text-3xl font-bold tracking-tight text-[#113B24]">{formatPrice(product.price)}</p>
+            <p className="text-3xl font-bold tracking-tight text-[#113B24]">{formatCurrency(product.price)}</p>
             <p className="mt-1 text-sm text-gray-500">{product.priceLabel || product.unitDetail} {product.unit}</p>
           </div>
 

@@ -6,15 +6,9 @@ import AdminBadge from '../../components/AdminBadge'
 import AdminPageHeading from '../../components/AdminPageHeading'
 import AdminStatCard from '../../components/AdminStatCard'
 import { dashboardOrders } from '../../data/adminData'
+import formatCurrency from '../../utils/formatCurrency'
 
 const ORDER_FILTERS = ['Semua', 'Perlu Dikemas', 'Menunggu Bayar', 'Dikirim', 'Selesai', 'Dibatalkan']
-
-const formatPrice = (value) =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(value)
 
 export default function AdminPesananPage() {
   const { isAdmin } = useAuth()
@@ -46,6 +40,10 @@ export default function AdminPesananPage() {
         title="Lihat Pesanan"
         description="Pantau status pembayaran, persiapan produk, dan pengiriman pesanan pelanggan."
         action={
+          <>
+            {/* BACKEND TODO:
+                Generate an authorized order export using the same filters and server-side report totals.
+            */}
           <button
             type="button"
             disabled
@@ -54,9 +52,13 @@ export default function AdminPesananPage() {
           >
             Ekspor Data
           </button>
+          </>
         }
       />
 
+      {/* BACKEND TODO:
+          Load authorized order, payment, fulfillment, courier, and tracking data with server-side pagination and error handling.
+      */}
       <section aria-label="Statistik pesanan" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         <AdminStatCard icon={ClipboardList} value={dashboardOrders.length} label="Pesanan dalam data contoh" tone="green" progress={72} />
         <AdminStatCard icon={PackageCheck} value={countByStatus('Perlu Dikemas')} label="Perlu Dikemas" tone="orange" progress={42} />
@@ -129,10 +131,13 @@ export default function AdminPesananPage() {
                     <p className="mt-0.5 text-[8px] text-[#89938d]">{order.destination}</p>
                   </td>
                   <td className="max-w-[180px] px-3 py-2.5">{order.item}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#344a3c]">{formatPrice(order.total)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#344a3c]">{formatCurrency(order.total)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{order.courier}</td>
                   <td className="px-3 py-2.5"><AdminBadge>{order.status}</AdminBadge></td>
                   <td className="px-3.5 py-2.5 text-right">
+                    {/* BACKEND TODO:
+                        Show order details and submit verified payment, cancellation, fulfillment, and shipment/tracking updates.
+                    */}
                     <button
                       type="button"
                       disabled

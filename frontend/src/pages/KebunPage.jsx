@@ -16,7 +16,8 @@ const PATI_MAP_BOUNDS = '110.8032379,-7.0036692,111.2708893,-6.4105008'
 const PATI_MAP_URL = `https://www.openstreetmap.org/export/embed.html?bbox=${PATI_MAP_BOUNDS}&layer=mapnik`
 const PATI_MAP_LINK = `https://www.openstreetmap.org/?bbox=${PATI_MAP_BOUNDS}`
 
-// BACKEND TODO: Add verified coordinates to farm records before displaying individual map markers.
+// BACKEND TODO:
+// Fetch verified farm profiles and contact data; store owner-consented coordinates and only render precise markers for verified locations.
 const FARMS = [
   {
     id: 1,

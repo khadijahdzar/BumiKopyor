@@ -1,45 +1,13 @@
 import { useParams, Link, Navigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeft, Clock, BookOpen } from 'lucide-react'
-
-const articles = [
-  {
-    id: 1,
-    title: 'Cara Membedakan Kopyor Asli vs Biasa',
-    tag: 'Dasar',
-    read: '5 menit',
-    excerpt: 'Tanda fisik, suara, dan tekstur daging yang membedakan kelapa kopyor premium.',
-    content: `Kelapa kopyor memiliki ciri khas yang jelas dibanding kelapa biasa.\n\n1. Suara saat digoyang\nKopyor menghasilkan suara yang lebih "berat" dan sedikit berisik karena dagingnya sudah terlepas dari tempurung dan mengapung di dalam air.\n\n2. Tekstur daging\nDaging kopyor lembut, berserabut, dan mudah hancur. Tidak kenyal seperti kelapa biasa.\n\n3. Warna & penampilan\nDaging berwarna putih susu hingga agak transparan, sering terlihat "berbulu" halus.\n\n4. Rasa\nLebih manis natural dan memiliki aroma khas yang lebih harum.\n\nTips praktis: minta penjual untuk mengocok buah di depan Anda. Jika terdengar seperti ada "pasir" atau "serbuk" di dalam, kemungkinan besar itu kopyor asli.`,
-  },
-  {
-    id: 2,
-    title: 'Rantai Dingin: Menjaga Kesegaran sampai Pembeli',
-    tag: 'Logistik',
-    read: '7 menit',
-    excerpt: 'Praktik penanganan pasca panen agar kopyor tetap premium saat sampai di meja.',
-    content: `Kesegaran kopyor sangat bergantung pada penanganan setelah panen.\n\nLangkah penting:\n- Panen pagi hari saat suhu masih rendah\n- Simpan di tempat teduh, hindari paparan matahari langsung\n- Gunakan box berinsulasi untuk pengiriman jarak jauh\n- Target suhu penyimpanan ideal 10–15°C untuk kopyor segar\n- Untuk daging beku, jaga suhu -18°C secara konsisten\n\nRantai dingin yang baik membuat tekstur dan rasa tetap premium sampai ke tangan pembeli.`,
-  },
-  {
-    id: 3,
-    title: 'Budidaya Kopyor: Varietas & Perawatan',
-    tag: 'Budidaya',
-    read: '10 menit',
-    excerpt: 'Pengenalan varietas lokal Pati dan tips merawat pohon agar panen stabil.',
-    content: `Pati dikenal sebagai salah satu sentra kopyor terbaik di Indonesia.\n\nVarietas yang sering dijumpai:\n- Kopyor Genjah\n- Kopyor Wulung (kulit kemerahan)\n- Kopyor Hijau lokal\n\nPerawatan dasar:\n- Jarak tanam ideal 8–9 meter\n- Pemupukan organik rutin\n- Pengendalian hama secara terpadu\n- Penyiraman cukup di musim kemarau\n\nPohon kopyor mulai produktif sekitar 4–6 tahun setelah tanam, tergantung varietas dan perawatan.`,
-  },
-  {
-    id: 4,
-    title: 'Peluang Usaha Olahan Kopyor untuk UMKM',
-    tag: 'Bisnis',
-    read: '8 menit',
-    excerpt: 'Ide produk, margin, dan tips memulai usaha es kopyor atau VCO skala kecil.',
-    content: `Olahan kopyor memiliki potensi pasar yang baik, terutama di kota besar.\n\nIde produk yang populer:\n- Es kopyor botolan / cup\n- Daging kopyor beku vakum\n- VCO (Virgin Coconut Oil)\n- Selai / selai kopyor\n- Bahan baku untuk dessert & pastry\n\nTips memulai:\n- Mulai dari skala kecil dengan modal terbatas\n- Fokus pada kualitas dan konsistensi rasa\n- Manfaatkan media sosial untuk pemasaran\n- Jalin kerja sama dengan petani mitra agar supply stabil\n\nMargin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.`,
-  },
-]
+import { educationArticles } from '../data/educationArticles'
 
 export default function EdukasiDetailPage() {
   const { id } = useParams()
-  const article = articles.find((a) => String(a.id) === String(id))
+  // BACKEND TODO:
+  // Fetch the published article by ID and record an idempotent read event for authenticated/anonymous analytics.
+  const article = educationArticles.find((a) => String(a.id) === String(id))
 
   if (!article) {
     return <Navigate to="/edukasi" replace />

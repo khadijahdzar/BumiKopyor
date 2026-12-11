@@ -23,7 +23,9 @@ export default function AdminLoginPage() {
         <p className="mt-3 text-xs leading-relaxed text-gray-500">
           Akses admin perlu diverifikasi oleh backend melalui session/token dan role yang tervalidasi. Semua endpoint admin juga harus dilindungi di server.
         </p>
-        {/* BACKEND TODO: Add a separate admin sign-in flow after secure session, role validation, and admin API authorization are implemented. */}
+        {/* BACKEND TODO:
+            Add admin credential verification, secure session management, role validation, and server-side authorization before enabling sign-in.
+        */}
         <Link
           to="/"
           className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#14452B] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#113B24]"

@@ -16,7 +16,10 @@ import { useAuth } from '../context/AuthContext'
 import AdminBadge from '../components/AdminBadge'
 import AdminStatCard from '../components/AdminStatCard'
 import { dashboardOrders, partnerApplications } from '../data/adminData'
+import formatCurrency from '../utils/formatCurrency'
 
+// BACKEND TODO:
+// Replace sample dashboard totals and chart series with role-protected analytics for products, orders, partners, revenue, and date ranges.
 const CHART_DATA = {
   '7 Hari': [
     { day: 'Sen', sales: 42, orders: 25 },
@@ -53,19 +56,14 @@ const CHART_DESCRIPTIONS = {
   '12 Bulan': 'Perbandingan omzet dan jumlah pesanan selama 12 bulan terakhir.',
 }
 
+// BACKEND TODO:
+// Populate quick-link counts from the same authorized dashboard response used by the summary cards.
 const quickLinks = [
   { to: '/admin/produk', icon: Package, title: 'Kelola Produk', detail: 'Tambah, edit, atau nonaktifkan produk katalog', count: '24 Produk' },
   { to: '/admin/pesanan', icon: ShoppingBag, title: 'Lihat Pesanan', detail: 'Pantau status pesanan & pengiriman', count: '12 Baru' },
   { to: '/admin/mitra', icon: Users, title: 'Verifikasi Mitra', detail: 'Setujui atau tolak pendaftaran petani baru', count: '3 Antrean' },
   { to: '/admin/edukasi', icon: BookOpen, title: 'Update Edukasi', detail: 'Kelola artikel & konten edukasi kopyor', count: '' },
 ]
-
-const formatPrice = (value) =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(value)
 
 export default function AdminPage() {
   const { isAdmin } = useAuth()
@@ -234,7 +232,7 @@ export default function AdminPage() {
                       <p className="mt-0.5 text-[8px] text-[#87918a]">{order.destination}</p>
                     </td>
                     <td className="max-w-[140px] truncate px-3.5 py-2.5">{order.item}</td>
-                    <td className="whitespace-nowrap px-3.5 py-2.5 font-semibold text-[#344a3c]">{formatPrice(order.total)}</td>
+                    <td className="whitespace-nowrap px-3.5 py-2.5 font-semibold text-[#344a3c]">{formatCurrency(order.total)}</td>
                     <td className="px-3.5 py-2.5"><AdminBadge>{order.status}</AdminBadge></td>
                   </tr>
                 ))}

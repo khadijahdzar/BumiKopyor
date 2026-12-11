@@ -5,7 +5,8 @@ export default function RequireAdmin() {
   const { isAuthenticated, isAdmin } = useAuth()
   const location = useLocation()
 
-  // BACKEND TODO: Verify session/role, protect every admin API, secure cookies, and revalidate expiry plus 401/403 responses.
+  // BACKEND TODO:
+  // Validate session and admin role on every protected API request; use secure HttpOnly cookies and enforce expiry/401/403 server-side.
   if (!isAuthenticated) {
     return <Navigate to="/admin/masuk" replace state={{ from: location }} />
   }

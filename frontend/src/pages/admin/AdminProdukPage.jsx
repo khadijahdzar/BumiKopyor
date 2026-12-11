@@ -6,6 +6,7 @@ import AdminBadge from '../../components/AdminBadge'
 import AdminPageHeading from '../../components/AdminPageHeading'
 import AdminStatCard from '../../components/AdminStatCard'
 import { products } from '../../data/products'
+import formatCurrency from '../../utils/formatCurrency'
 
 const CATEGORIES = ['Semua', 'Kelapa Segar', 'Daging Beku', 'Olahan & VCO', 'Horeca B2B']
 
@@ -15,13 +16,6 @@ function getCategory(product) {
   if (product.name.toLowerCase().includes('vco') || product.category === 'Olahan Dingin') return 'Olahan & VCO'
   return 'Horeca B2B'
 }
-
-const formatPrice = (value) =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(value)
 
 export default function AdminProdukPage() {
   const { isAdmin } = useAuth()
@@ -65,6 +59,9 @@ export default function AdminProdukPage() {
         }
       />
 
+      {/* BACKEND TODO:
+          Fetch paginated product inventory and live statistics; validate price and stock changes on the server.
+      */}
       <section aria-label="Statistik produk" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         <AdminStatCard icon={Package} value={products.length} label="Total Produk" tone="green" progress={72} />
         <AdminStatCard icon={Box} value={activeCount} label="Aktif Dijual" tone="lime" progress={84} />
@@ -137,13 +134,16 @@ export default function AdminProdukPage() {
                     <span className="rounded-full bg-[#edf5ef] px-2 py-1 text-[8px] font-semibold text-[#3d7650]">{getCategory(product)}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#344a3c]">
-                    {formatPrice(product.price)} <span className="font-normal text-[#89938d]">{product.unit}</span>
+                    {formatCurrency(product.price)} <span className="font-normal text-[#89938d]">{product.unit}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">{product.unitDetail || 'Belum tersedia'}</td>
                   <td className="px-3 py-2.5">
                     <AdminBadge>{product.stockStatus === 'preorder' ? 'Pre-Order' : 'Aktif'}</AdminBadge>
                   </td>
                   <td className="px-3.5 py-2.5">
+                    {/* BACKEND TODO:
+                        Connect create, edit, delete, activate/deactivate, and image upload actions to authorized product endpoints and storage.
+                    */}
                     <div className="flex justify-end gap-1.5">
                       <button
                         type="button"

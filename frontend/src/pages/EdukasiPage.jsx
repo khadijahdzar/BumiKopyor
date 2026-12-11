@@ -2,37 +2,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { BookOpen, Clock, ChevronRight } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
-
-const articles = [
-  {
-    id: 1,
-    title: 'Cara Membedakan Kopyor Asli vs Biasa',
-    tag: 'Dasar',
-    read: '5 menit',
-    excerpt: 'Tanda fisik, suara, dan tekstur daging yang membedakan kelapa kopyor premium.',
-  },
-  {
-    id: 2,
-    title: 'Rantai Dingin: Menjaga Kesegaran sampai Pembeli',
-    tag: 'Logistik',
-    read: '7 menit',
-    excerpt: 'Praktik penanganan pasca panen agar kopyor tetap premium saat sampai di meja.',
-  },
-  {
-    id: 3,
-    title: 'Budidaya Kopyor: Varietas & Perawatan',
-    tag: 'Budidaya',
-    read: '10 menit',
-    excerpt: 'Pengenalan varietas lokal Pati dan tips merawat pohon agar panen stabil.',
-  },
-  {
-    id: 4,
-    title: 'Peluang Usaha Olahan Kopyor untuk UMKM',
-    tag: 'Bisnis',
-    read: '8 menit',
-    excerpt: 'Ide produk, margin, dan tips memulai usaha es kopyor atau VCO skala kecil.',
-  },
-]
+import { educationArticles } from '../data/educationArticles'
 
 export default function EdukasiPage() {
   return (
@@ -50,7 +20,7 @@ export default function EdukasiPage() {
       </div>
 
       <div className="mt-10 grid gap-5 sm:grid-cols-2">
-        {articles.map((a, i) => (
+        {educationArticles.map((a, i) => (
           <Link key={a.id} to={`/edukasi/${a.id}`}>
             <motion.article
               initial={{ opacity: 0, y: 28 }}

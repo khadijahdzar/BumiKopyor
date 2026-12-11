@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink } from 'react-router-dom'
 import { Leaf, ShoppingCart, User, LogOut, Shield } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -17,10 +17,8 @@ const NAV = [
 
 export default function Navbar() {
   const pillRef = useRef(null)
-  const location = useLocation()
   const { user, isAdmin, logout } = useAuth()
   const { cartCount } = useCart()
-  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const pill = pillRef.current
@@ -40,10 +38,6 @@ export default function Navbar() {
     }, pill)
     return () => ctx.revert()
   }, [])
-
-  useEffect(() => {
-    setMenuOpen(false)
-  }, [location.pathname])
 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center pt-3 md:pt-5">
@@ -121,40 +115,8 @@ export default function Navbar() {
             </Link>
           )}
 
-          <button
-            type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#113B24] md:hidden"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label="Menu"
-          >
-            <span className="text-lg leading-none">{menuOpen ? '×' : '☰'}</span>
-          </button>
         </div>
       </div>
-
-      {menuOpen && (
-        <div className="pointer-events-auto absolute left-3 right-3 top-[4.25rem] rounded-2xl border border-gray-100 bg-white/95 p-3 shadow-xl backdrop-blur md:hidden">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `block rounded-xl px-3 py-2.5 text-sm font-medium ${
-                  isActive ? 'bg-[#EBF3EE] text-[#14452B]' : 'text-gray-700'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-          {isAdmin && (
-            <Link to="/admin" className="block rounded-xl px-3 py-2.5 text-sm font-medium text-[#14452B]">
-              Dashboard Admin
-            </Link>
-          )}
-        </div>
-      )}
     </div>
   )
 }

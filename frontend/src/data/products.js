@@ -1,4 +1,5 @@
-// BACKEND TODO: Replace this catalog with product API data when the service is available.
+// BACKEND TODO:
+// Fetch product details, live prices, inventory, ratings, seller data, and media from the catalog API; add server-side pagination and filtering.
 export const products = [
   {
     id: 1,

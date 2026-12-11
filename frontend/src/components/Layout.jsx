@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import BottomTabBar from './BottomTabBar'
@@ -19,7 +20,9 @@ export default function Layout() {
     <div className="min-h-screen bg-[#F7F9F6] text-[#111827]">
       {!isAdminRoute && <Navbar />}
       <main className={isAdminRoute || pathname === '/' ? '' : 'pt-14 md:pt-24'}>
-        <Outlet context={{ cartCount, handleAddToCart }} />
+        <Suspense fallback={<div role="status" className="mx-auto max-w-7xl px-5 py-10 text-sm text-gray-500">Memuat halaman...</div>}>
+          <Outlet context={{ cartCount, handleAddToCart }} />
+        </Suspense>
       </main>
       {!isAdminRoute && <Footer />}
       {!isAdminRoute && <BottomTabBar />}
