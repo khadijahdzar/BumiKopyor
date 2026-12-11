@@ -1,3 +1,4 @@
+// BACKEND TODO: Replace this catalog with product API data when the service is available.
 export const products = [
   {
     id: 1,
@@ -20,7 +21,7 @@ export const products = [
     wishlist: false,
     stockStatus: 'available',
     imageLabel: 'Kelapa Kopyor Segar Belah',
-    image: '/assets/logobumikopyor.png',
+    image: '/assets/kelapa-kopyor-segar.jpeg',
   },
   {
     id: 2,
@@ -43,7 +44,7 @@ export const products = [
     wishlist: false,
     stockStatus: 'available',
     imageLabel: 'Daging Kopyor Beku Vakum',
-    image: '/assets/logobumikopyor.png',
+    image: '/assets/daging-kopyor-vakum.jpeg',
   },
   {
     id: 3,
@@ -63,7 +64,7 @@ export const products = [
     wishlist: false,
     stockStatus: 'available',
     imageLabel: 'Es Kopyor Sirup Cocopandan',
-    image: '/assets/logobumikopyor.png',
+    image: '/assets/es-kopyor-sirup.jpeg',
   },
   {
     id: 4,
@@ -86,7 +87,7 @@ export const products = [
     wishlist: false,
     stockStatus: 'available',
     imageLabel: 'VCO Extra Virgin 250ml',
-    image: '/assets/logobumikopyor.png',
+    image: '/assets/vco.jpeg',
   },
   {
     id: 5,
@@ -109,7 +110,7 @@ export const products = [
     wishlist: false,
     stockStatus: 'preorder',
     imageLabel: 'Kelapa Kopyor Wulung Kulit Merah',
-    image: '/assets/logobumikopyor.png',
+    image: '/assets/kelapa-wulung-segar.jpeg',
   },
   {
     id: 6,
@@ -129,7 +130,7 @@ export const products = [
     wishlist: false,
     stockStatus: 'available',
     imageLabel: 'Daging Kopyor Flakes',
-    image: '/assets/logobumikopyor.png',
+    image: '/assets/daging-kopyor-flakes-grade-b.jpeg',
   },
 ]
 

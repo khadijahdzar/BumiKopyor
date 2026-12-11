@@ -6,12 +6,17 @@ import {
   Star,
   BadgeCheck,
   Phone,
-  Navigation,
+  ExternalLink,
   Trees,
   Filter,
 } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
 
+const PATI_MAP_BOUNDS = '110.8032379,-7.0036692,111.2708893,-6.4105008'
+const PATI_MAP_URL = `https://www.openstreetmap.org/export/embed.html?bbox=${PATI_MAP_BOUNDS}&layer=mapnik`
+const PATI_MAP_LINK = `https://www.openstreetmap.org/?bbox=${PATI_MAP_BOUNDS}`
+
+// BACKEND TODO: Add verified coordinates to farm records before displaying individual map markers.
 const FARMS = [
   {
     id: 1,
@@ -115,7 +120,7 @@ export default function KebunPage() {
     return list
   }, [query, filter])
 
-  const selected = FARMS.find((f) => f.id === selectedId) || filtered[0] || FARMS[0]
+  const selected = filtered.find((farm) => farm.id === selectedId) || filtered[0] || null
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-5 md:px-8 md:pt-8">
@@ -194,11 +199,11 @@ export default function KebunPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedId(farm.id)}
-                    className={`flex w-full gap-3 px-4 py-4 text-left transition sm:gap-4 sm:px-5 ${
+                    className={`flex min-h-[236px] w-full gap-3 px-4 py-4 text-left transition sm:gap-4 sm:px-5 ${
                       active ? 'bg-[#f5f0ee]/80' : 'hover:bg-[#F7F9F6]'
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 flex-1 flex-col">
                       <div className="flex flex-wrap items-center gap-2">
                         {farm.verified && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF3EE] px-2 py-0.5 text-[10px] font-bold text-[#14452B]">
@@ -212,19 +217,19 @@ export default function KebunPage() {
                           <span className="font-normal text-gray-400">({farm.reviews})</span>
                         </span>
                       </div>
-                      <h3 className="mt-1.5 text-sm font-bold leading-snug text-[#113B24] sm:text-[15px]">
+                      <h3 className="mt-1.5 min-h-10 text-sm font-bold leading-snug text-[#113B24] sm:text-[15px]">
                         {farm.name}
                       </h3>
-                      <p className="mt-1 flex items-start gap-1 text-[11px] text-gray-500 sm:text-xs">
+                      <p className="mt-1 flex min-h-8 items-start gap-1 text-[11px] text-gray-500 sm:text-xs">
                         <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-[#14452B]" />
                         <span>
                           {farm.location} · {farm.address}
                         </span>
                       </p>
-                      <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-gray-500 sm:text-xs">
+                      <p className="mt-1.5 min-h-8 text-[11px] leading-relaxed text-gray-500 sm:text-xs">
                         {farm.focus}
                       </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className="mt-auto flex min-h-8 flex-wrap content-end gap-1.5 pt-2">
                         <span className="rounded-full bg-[#F3F7F4] px-2 py-0.5 text-[10px] font-semibold text-[#14452B]">
                           <Trees className="mr-0.5 inline h-3 w-3" />
                           {farm.trees} pohon
@@ -251,94 +256,67 @@ export default function KebunPage() {
           </ul>
         </div>
 
-        {/* Map panel — tinggi eksplisit agar tidak collapse */}
+        {/* Map panel */}
         <div className="flex w-full flex-col gap-3">
           <div className="relative h-[320px] w-full overflow-hidden rounded-3xl border border-gray-100 bg-[#e8efe9] shadow-sm sm:h-[380px] lg:h-[480px]">
-            {/* Decorative map-like background */}
-            <div
-              className="absolute inset-0 opacity-90"
-              style={{
-                background:
-                  'radial-gradient(ellipse at 40% 35%, #c5d9c8 0%, transparent 50%), radial-gradient(ellipse at 70% 70%, #b8d0bc 0%, transparent 40%), linear-gradient(160deg, #dce9df 0%, #eef2eb 45%, #d4e4d8 100%)',
-              }}
+            <iframe
+              title="Peta wilayah Kabupaten Pati dari OpenStreetMap"
+              src={PATI_MAP_URL}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              className="h-full w-full border-0"
             />
-            <svg className="absolute inset-0 h-full w-full opacity-30" aria-hidden>
-              <path
-                d="M20 80 Q80 40 140 90 T280 70 T400 120"
-                fill="none"
-                stroke="#14452B"
-                strokeWidth="1.5"
-                strokeDasharray="6 4"
-              />
-              <path
-                d="M40 200 Q120 160 200 210 T360 180"
-                fill="none"
-                stroke="#14452B"
-                strokeWidth="1"
-                strokeDasharray="4 6"
-              />
-            </svg>
-            {/* Pins */}
-            {FARMS.slice(0, 5).map((f, idx) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setSelectedId(f.id)}
-                className={`absolute z-10 flex h-9 w-9 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full border-2 border-white shadow-lg transition ${
-                  selected?.id === f.id ? 'scale-110 bg-[#795548] text-white' : 'bg-white text-[#795548]'
-                }`}
-                style={{
-                  left: `${22 + idx * 16}%`,
-                  top: `${28 + (idx % 3) * 18}%`,
-                }}
-                aria-label={f.name}
-              >
-                <MapPin className="h-4 w-4" fill={selected?.id === f.id ? 'currentColor' : 'none'} />
-              </button>
-            ))}
+          </div>
 
-            {/* Selected farm floating card */}
-            {selected && (
-              <div className="absolute bottom-3 left-3 right-3 z-20 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-xl backdrop-blur sm:bottom-4 sm:left-4 sm:right-4 sm:p-4">
-                <div className="flex gap-3">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#eef2eb] to-[#c5d9c8] text-[9px] font-medium text-gray-500 sm:h-16 sm:w-16">
-                    Foto
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-[#113B24]">{selected.name}</p>
-                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-gray-500">
-                      <MapPin className="h-3 w-3 text-[#14452B]" />
-                      {selected.location}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <a
-                        href={`https://wa.me/${selected.phone.replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#795548] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#5d4037]"
-                      >
-                        <Phone className="h-3 w-3" />
-                        Hubungi
-                      </a>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF3EE] px-2.5 py-1 text-[10px] font-semibold text-[#14452B]">
-                        <Navigation className="h-3 w-3" />
-                        Petunjuk Arah
-                      </span>
-                    </div>
-                  </div>
+          {selected ? (
+            <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#28633d]">
+                    {selected.filter}
+                  </p>
+                  <h3 className="mt-1 text-sm font-bold text-[#113B24]">{selected.name}</h3>
+                  <p className="mt-1 flex items-start gap-1 text-xs leading-relaxed text-gray-500">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#14452B]" />
+                    {selected.address} · {selected.location}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-gray-600">{selected.focus}</p>
+                  <p className="mt-2 text-[11px] text-amber-800">
+                    Koordinat presisi belum tersedia; titik kebun tidak ditampilkan pada peta.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <a
+                    href={`https://wa.me/${selected.phone.replace(/\D/g, '')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#14452B] px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-[#113B24]"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    Hubungi
+                  </a>
+                  <a
+                    href={PATI_MAP_LINK}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-3 py-2 text-[11px] font-semibold text-[#14452B] transition hover:bg-[#F3F7F4]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Buka Peta
+                  </a>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-gray-100 bg-white p-5 text-center text-sm text-gray-500">
+              Tidak ada lokasi yang sesuai dengan pencarian.
+            </div>
+          )}
 
-          <div className="flex flex-wrap gap-2 text-[10px] text-gray-500 sm:text-[11px]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-100">
-              <span className="h-2 w-2 rounded-full bg-[#795548]" /> Sentra terverifikasi
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-100">
-              <span className="h-2 w-2 rounded-full bg-[#d89536]" /> Wisata edukasi
-            </span>
-          </div>
+          <p className="text-[11px] leading-relaxed text-gray-500">
+            Peta menampilkan wilayah Kabupaten Pati. Data lokasi mitra belum memiliki koordinat untuk menampilkan marker.
+            Peta disediakan oleh OpenStreetMap.
+          </p>
         </div>
       </div>
 

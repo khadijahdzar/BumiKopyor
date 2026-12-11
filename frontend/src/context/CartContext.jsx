@@ -22,6 +22,7 @@ export function CartProvider({ children }) {
           price: product.price,
           unit: product.unit,
           imageLabel: product.imageLabel || product.name,
+          image: product.image,
           farmer: product.farmer,
           quantity: qty,
         },

@@ -1,6 +1,6 @@
 import { Link, useOutletContext } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Check, MapPin, Star, ArrowRight, Leaf, Shield, Truck } from 'lucide-react'
+import { Star, ArrowRight, Leaf, Shield, Truck } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
 import ProductCard from '../components/ProductCard'
 import { products } from '../data/products'
@@ -17,18 +17,33 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Hero */}
-      <section className="relative overflow-hidden px-5 pb-16 pt-10 md:px-8 md:pb-24 md:pt-16">
-        <div
-          className="pointer-events-none absolute -right-20 top-0 h-72 w-72 rounded-full opacity-40 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #dce9df, transparent 70%)' }}
+      <section className="relative isolate flex min-h-[100svh] items-start overflow-hidden bg-[#0d2e1c] px-5 pb-32 pt-28 md:items-center md:px-8 md:py-24">
+        <img
+          src="/assets/hero-section.jpeg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
         />
-        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2 lg:gap-16">
-          <div>
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0d2e1c]/95 via-[#0d2e1c]/75 to-[#0d2e1c]/25" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0d2e1c]/50 via-transparent to-[#0d2e1c]/10" />
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-3 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="hero-float order-2 mx-auto w-full max-w-[220px] sm:max-w-[260px] md:order-1 md:max-w-[480px]"
+          >
+            <img
+              src="/assets/section-melayang.png"
+              alt="Kelapa kopyor segar"
+              className="h-auto w-full object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.24)]"
+            />
+          </motion.div>
+          <div className="relative z-10 order-1 max-w-2xl md:order-2">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 rounded-full border border-[#14452B]/15 bg-[#EBF3EE] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#14452B]"
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur"
             >
               <Leaf className="h-3.5 w-3.5" />
               Marketplace Kopyor Pati
@@ -36,10 +51,10 @@ export default function HomePage() {
 
             <WordReveal
               text="Kelapa Kopyor Asli Langsung dari Bumi Pati"
-              className="mt-5 text-3xl font-bold leading-tight tracking-tight text-[#113B24] sm:text-4xl md:text-5xl"
+              className="mt-5 text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl md:text-6xl"
             />
 
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-gray-600 sm:text-base">
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
               Temukan kelapa kopyor grade A, daging beku, olahan siap saji, dan bahan baku B2B dari
               petani mitra terverifikasi.
             </p>
@@ -47,14 +62,14 @@ export default function HomePage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 to="/produk"
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#65a30d] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#65a30d]/25 transition hover:bg-[#4d7c0f]"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#65a30d] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/20 transition hover:bg-[#4d7c0f]"
               >
                 Lihat Produk
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/kebun"
-                className="inline-flex items-center gap-2 rounded-2xl border border-[#65a30d]/25 bg-white px-6 py-3.5 text-sm font-semibold text-[#65a30d] transition hover:bg-[#f0fdf4]"
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/35 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
               >
                 Jelajahi Kebun
               </Link>
@@ -66,20 +81,8 @@ export default function HomePage() {
               transition={{ delay: 0.4 }}
               className="mt-10 flex flex-wrap items-center gap-6"
             >
-              <div className="flex -space-x-2">
-                {[1, 2, 3, 4].map((i) => (
-                  <span
-                    key={i}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-[#14452B] ${
-                      i % 2 === 0 ? 'bg-[#EBF3EE]' : 'bg-[#dce9df]'
-                    }`}
-                  >
-                    {String.fromCharCode(64 + i)}
-                  </span>
-                ))}
-              </div>
               <div>
-                <div className="flex items-center gap-1 text-sm font-bold text-gray-900">
+                <div className="flex items-center gap-1 text-sm font-bold text-white">
                   <span className="flex gap-0.5 text-[#d89536]">
                     {[1, 2, 3, 4, 5].map((s) => (
                       <Star key={s} className="h-3.5 w-3.5 fill-current" />
@@ -87,40 +90,10 @@ export default function HomePage() {
                   </span>
                   <span className="ml-1">4.9/5</span>
                 </div>
-                <p className="text-xs text-gray-500">Dipercaya 2.400+ pelanggan</p>
+                <p className="text-xs text-white/70">Dipercaya 2.400+ pelanggan</p>
               </div>
             </motion.div>
           </div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ delay: 0.25, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="relative mx-auto w-full max-w-[520px]"
-          >
-            <div className="aspect-[1.05/1] overflow-hidden rounded-[28px] bg-gradient-to-br from-[#eef2eb] via-[#dce9df] to-[#c5d9c8] shadow-2xl shadow-[#14452B]/10">
-              <div className="flex h-full items-center justify-center p-8 text-center text-sm font-medium text-gray-500">
-                Foto Kelapa Kopyor Belah Segar
-              </div>
-            </div>
-            <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-2 text-xs font-bold text-[#14452B] shadow-lg backdrop-blur sm:left-6 sm:top-6">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EBF3EE]">
-                <Check className="h-3.5 w-3.5" />
-              </span>
-              100% Kopyor Asli Pati
-            </div>
-            <div className="absolute -bottom-5 left-4 right-4 rounded-2xl border border-gray-100 bg-white/95 p-4 shadow-xl backdrop-blur sm:left-6 sm:right-6">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EBF3EE] text-[#14452B]">
-                  <MapPin className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-gray-900">Panen Terkini</p>
-                  <p className="text-xs text-gray-500">Kebun Margoyoso & Tayu, Pati</p>
-                </div>
-              </div>
-            </div>
-          </motion.div>
         </div>
       </section>
 

@@ -17,7 +17,7 @@ export default function BottomTabBar() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-white/40 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0d2e1c] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(13,46,28,0.16)] md:hidden"
       aria-label="Navigasi bawah"
     >
       <div className="mx-auto flex h-[64px] max-w-lg items-stretch justify-around px-1">
@@ -27,17 +27,15 @@ export default function BottomTabBar() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold transition ${
-                isActive ? 'text-[#14452B]' : 'text-gray-400'
+              `mx-0.5 flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#14452B] text-[10px] font-semibold text-white transition hover:bg-[#1b5834] ${
+                isActive ? 'ring-1 ring-inset ring-white/35' : ''
               }`
             }
           >
             {({ isActive }) => (
               <>
                 <span
-                  className={`flex h-8 w-12 items-center justify-center rounded-2xl transition ${
-                    isActive ? 'bg-[#EBF3EE]' : ''
-                  }`}
+                  className="flex h-8 w-12 items-center justify-center rounded-2xl"
                 >
                   <Icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 1.8} />
                 </span>
@@ -50,17 +48,15 @@ export default function BottomTabBar() {
           <NavLink
             to="/admin"
             className={({ isActive }) =>
-              `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold transition ${
-                isActive ? 'text-[#14452B]' : 'text-gray-400'
+              `mx-0.5 flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#14452B] text-[10px] font-semibold text-white transition hover:bg-[#1b5834] ${
+                isActive ? 'ring-1 ring-inset ring-white/35' : ''
               }`
             }
           >
             {({ isActive }) => (
               <>
                 <span
-                  className={`flex h-8 w-12 items-center justify-center rounded-2xl transition ${
-                    isActive ? 'bg-[#EBF3EE]' : ''
-                  }`}
+                  className="flex h-8 w-12 items-center justify-center rounded-2xl"
                 >
                   <LayoutDashboard className="h-5 w-5" strokeWidth={isActive ? 2.4 : 1.8} />
                 </span>
