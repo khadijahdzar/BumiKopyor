@@ -1062,8 +1062,8 @@ public class ProductsController : ControllerBase
             ImageLabel = "Paket Es Kopyor Cocopandan",
             Image = "/assets/es-kopyor-sirup.jpeg"
         }
-    };
 
+    };
 
     [HttpGet]
     public ActionResult<object> GetProducts(
@@ -1073,62 +1073,94 @@ public class ProductsController : ControllerBase
         [FromQuery] string? category = null,
         [FromQuery] string sortBy = "popular")
     {
-        // Pastikan nomor halaman dan ukuran halaman valid.
+        // 1. Validasi pagination.
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        // Mulai dari seluruh produk.
+        // 2. Mulai dari seluruh produk (bukan hanya produk halaman aktif).
         IEnumerable<Product> result = products;
 
-        // Pencarian berdasarkan nama, deskripsi, petani, atau lokasi.
+        // 3. SEARCH: Nama, deskripsi, petani, dan lokasi.
         if (!string.IsNullOrWhiteSpace(search))
         {
-            result = result.Where(p =>
-                p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                p.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                p.Farmer.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                p.Location.Contains(search, StringComparison.OrdinalIgnoreCase)
-            );
-        }
+            string keyword = search.Trim();
 
-        // Filter berdasarkan kategori.
-        if (!string.IsNullOrWhiteSpace(category) &&
-            category != "Semua Produk")
-        {
             result = result.Where(p =>
-                string.Equals(
-                    p.Category,
-                    category,
+                p.Name.Contains(
+                    keyword,
+                    StringComparison.OrdinalIgnoreCase
+                ) ||
+                p.Description.Contains(
+                    keyword,
+                    StringComparison.OrdinalIgnoreCase
+                ) ||
+                p.Farmer.Contains(
+                    keyword,
+                    StringComparison.OrdinalIgnoreCase
+                ) ||
+                p.Location.Contains(
+                    keyword,
                     StringComparison.OrdinalIgnoreCase
                 )
             );
         }
 
-        // Pengurutan produk.
-        result = sortBy switch
+        // 4. FILTER KATEGORI.
+        if (!string.IsNullOrWhiteSpace(category) &&
+            !string.Equals(
+                category.Trim(),
+                "Semua Produk",
+                StringComparison.OrdinalIgnoreCase
+            ))
+        {
+            result = result.Where(p =>
+                string.Equals(
+                    p.Category,
+                    category.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+        }
+
+        // 5. SORTING.
+        result = sortBy.Trim().ToLowerInvariant() switch
         {
             "price-asc" => result.OrderBy(p => p.Price),
+
             "price-desc" => result.OrderByDescending(p => p.Price),
+
             "rating" => result.OrderByDescending(p => p.Rating),
+
             "newest" => result.OrderByDescending(p => p.Id),
+
             _ => result.OrderByDescending(p => p.Reviews)
         };
 
-        // Hitung jumlah produk setelah pencarian dan filter.
+        // 6. Hitung total produk setelah search dan filter.
         int totalItems = result.Count();
 
-        // Hitung jumlah halaman.
+        // 7. Hitung total halaman.
         int totalPages = (int)Math.Ceiling(
             totalItems / (double)pageSize
         );
 
-        // Ambil produk sesuai halaman yang diminta.
+        // 8. Pastikan halaman tidak melebihi jumlah halaman tersedia.
+        if (totalPages == 0)
+        {
+            page = 1;
+        }
+        else
+        {
+            page = Math.Min(page, totalPages);
+        }
+
+        // 9. Pagination dilakukan paling akhir.
         List<Product> pagedProducts = result
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToList();
 
-        // Kirim data produk dan informasi pagination.
+        // 10. Kirim respons ke frontend.
         return Ok(new
         {
             items = pagedProducts,
@@ -1138,5 +1170,26 @@ public class ProductsController : ControllerBase
             totalPages
         });
     }
+
+
+    // GET: api/products/3
+    // Mengambil detail satu produk berdasarkan ID.
+    [HttpGet("{id:int}")]
+    public ActionResult<Product> GetProductById(int id)
+    {
+        var product = products.FirstOrDefault(p => p.Id == id);
+
+        if (product == null)
+        {
+            return NotFound(new
+            {
+                message = $"Produk dengan ID {id} tidak ditemukan."
+            });
+        }
+
+        return Ok(product);
+    }
+
+
 
 }

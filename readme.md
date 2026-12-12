@@ -12,11 +12,11 @@ clear
 2. // frontend/src/pages/CatalogPage.jsx
 - product ke backend/BumiKopyor.Api/Controllers/ProductsController.cs
 
-- Pencarian produk	otw
-- Filter kategori	Frontend saja	
+- Pencarian produk	Sudah
+- Filter kategori		
 - Pengurutan	    Frontend saja
 
 
-- Pagination	Belum ada	API pembagian halaman produk
+- Pagination	Sudah
 - Detail produk berdasarkan ID	Belum saya lihat	Endpoint GET /api/products/{id}
 - CRUD produk	Belum ada	Endpoint tambah, ubah, hapus produk
