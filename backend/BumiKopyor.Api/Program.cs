@@ -1,11 +1,39 @@
-// backend/BumiKopyor.Api/Program.cs
-using Microsoft.Extensions.Options;
+using System.Security.Claims;
+using System.Text;
+
+using BumiKopyor.Api.Controllers;
+
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Ambil konfigurasi JWT.
+var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+// Validasi konfigurasi JWT sebelum aplikasi dijalankan.
+if (string.IsNullOrWhiteSpace(jwtKey) ||
+    Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key belum tersedia atau panjangnya kurang dari 32 byte."
+    );
+}
+
+if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+    string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "Konfigurasi Jwt:Issuer atau Jwt:Audience belum tersedia."
+    );
+}
 
 // Services
 builder.Services.AddControllers();
 
+// CORS untuk frontend React.
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
@@ -13,10 +41,56 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
+// Konfigurasi autentikasi JWT.
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(jwtKey)
+                ),
+
+                ValidateLifetime = true,
+
+                ClockSkew = TimeSpan.FromSeconds(30),
+
+                NameClaimType = ClaimTypes.Name,
+                RoleClaimType = ClaimTypes.Role
+            };
+
+        // Membaca JWT dari HttpOnly Cookie.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                context.Token = context.Request.Cookies[
+                    AuthController.AccessTokenCookieName
+                ];
+
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+// Mengaktifkan authorization.
+builder.Services.AddAuthorization();
+
+// OpenAPI
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -29,6 +103,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("Frontend");
 
+// Authentication harus dijalankan sebelum Authorization.
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

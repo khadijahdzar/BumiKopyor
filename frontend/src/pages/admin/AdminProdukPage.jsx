@@ -1,3 +1,4 @@
+// frontend/src/pages/admin/AdminProdukPage.jsx
 import { useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Archive, Box, Edit3, Package, Plus, Search, TriangleAlert } from 'lucide-react'

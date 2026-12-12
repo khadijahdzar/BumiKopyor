@@ -32,3 +32,12 @@ C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\obj\Debug\net10.0\refint
 C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\obj\Debug\net10.0\BumiKopyor.Api.pdb
 C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\obj\Debug\net10.0\BumiKopyor.Api.genruntimeconfig.cache
 C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\obj\Debug\net10.0\ref\BumiKopyor.Api.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.Bcl.Cryptography.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Abstractions.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.JsonWebTokens.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Logging.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Tokens.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\System.IdentityModel.Tokens.Jwt.dll

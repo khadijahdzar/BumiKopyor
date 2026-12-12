@@ -1,3 +1,4 @@
+// frontend/src/pages/AdminPage.jsx
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import {
