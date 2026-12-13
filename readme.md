@@ -37,20 +37,73 @@ List yang clear
 - JWT dan HttpOnly Cookie.
 - Proteksi endpoint admin.
 - CRUD produk.
-- Mempertahankan 40 produk.
+- Mempertahankan 40 produk. Clear
 
 
 Tahap 2 — Operasional 
 
-- Manajemen pesanan.
-- Manajemen mitra.
-- Dashboard statistik.
-- Grafik penjualan.
+- Manajemen pesanan.    Tunggu DB
+- Manajemen mitra.      (PATCH http://localhost:5263/api/partners/{id}/status)
+- Dashboard statistik.  Perlu penyempurnaa dengan db
+- Grafik penjualan.     Perlu penyempurnaa dengan db
 
 Tahap 3 — Penyempurnaan
-Prioritas menengah
 
 - CRUD edukasi.
 - Status publikasi.
 - Penyempurnaan validasi.
 - Pengujian seluruh modul.
+
+1. CRUD Edukasi
+Belum dikerjakan
+
+Kondisi kode sekarang:
+- Artikel berasal dari educationArticles di adminData.js.
+- Tombol Tambah Konten masih disabled.
+- Tombol Edit masih disabled.
+- Belum ada fungsi hapus artikel.
+- Belum ada pengambilan atau penyimpanan artikel melalui API.
+Rencana:
+1. Tentukan model artikel edukasi di backend.
+2. Buat endpoint GET untuk mengambil artikel.
+3. Buat endpoint POST untuk menambah artikel.
+4. Buat endpoint PUT untuk mengedit artikel.
+5. Buat endpoint DELETE untuk menghapus artikel.
+6. Hubungkan halaman admin edukasi ke API.
+
+2. Status Publikasi
+Belum dikerjakan
+
+Kondisi kode sekarang:
+- Artikel memiliki status Terbit dan Draft.
+- Filter status sudah tersedia.
+- Namun, belum ada fungsi untuk mengubah status artikel.
+Rencana:
+1. Admin bisa menyimpan artikel sebagai Draft.
+2. Admin bisa menerbitkan artikel.
+3. Admin bisa mengubah artikel Terbit kembali menjadi Draft.
+4. Artikel Draft tidak muncul di halaman edukasi publik.
+5. Artikel Terbit dapat ditampilkan kepada pengunjung.
+
+3. Penyempurnaan Validasi
+Belum diperiksa
+
+Rencana:
+- Validasi judul dan isi artikel agar tidak kosong.
+- Validasi harga produk agar tidak negatif.
+- Validasi status produk dan mitra agar hanya menerima nilai yang diizinkan.
+- Validasi request dari frontend melalui DTO.
+- Pastikan endpoint admin hanya bisa digunakan oleh admin yang terautentikasi.
+- Berikan pesan error yang jelas jika data tidak valid.
+
+4. Pengujian Seluruh Modul
+Belum dilakukan menyeluruh
+
+Rencana:
+- Uji login dan logout admin.
+- Uji proteksi endpoint admin.
+- Uji CRUD produk.
+- Uji manajemen mitra.
+- Uji CRUD edukasi dan publikasi.
+- Uji dashboard dan grafik setelah integrasi database.
+- Uji validasi dan respons error.

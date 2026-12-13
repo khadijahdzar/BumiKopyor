@@ -46,7 +46,7 @@ public class ProductsController : ControllerBase
         {
             Id = 2,
             Name = "Daging Kopyor Beku Vakum 500g",
-            Description = "Daging kopyor murni dibekukan seketika (-18°C) tanpa pemanis buatan, siap olah hotel & resto.",
+            Description = "Daging kopyor murni dibekukan seketika (-18Â°C) tanpa pemanis buatan, siap olah hotel & resto.",
             Price = 58000,
             PriceLabel = "Kemasan 500g",
             Unit = "/pack",
@@ -1070,119 +1070,28 @@ public class ProductsController : ControllerBase
 
     // PUBLIC PRODUCT ENDPOINTS
     // GET: api/products
-    // Mengambil produk aktif untuk katalog pengunjung.
+    // Mengirim seluruh produk aktif sebagai array agar sesuai dengan
+    // kontrak data yang digunakan frontend katalog.
     [HttpGet]
     [AllowAnonymous]
-    public ActionResult<object> GetProducts(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null,
-        [FromQuery] string? category = null,
-        [FromQuery] string sortBy = "popular")
+    public ActionResult<List<Product>> GetProducts()
     {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-
-        List<Product> productSnapshot;
+        List<Product> result;
 
         lock (productsLock)
         {
-            productSnapshot = products
+            result = products
+                .Where(p => !string.Equals(
+                    p.StockStatus,
+                    "inactive",
+                    StringComparison.OrdinalIgnoreCase
+                ))
+                .OrderByDescending(p => p.Reviews)
                 .Select(CloneProduct)
                 .ToList();
         }
 
-        IEnumerable<Product> result = productSnapshot
-            .Where(p => !string.Equals(
-                p.StockStatus,
-                "inactive",
-                StringComparison.OrdinalIgnoreCase
-            ));
-
-        // SEARCH: Nama, deskripsi, petani, dan lokasi.
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            string keyword = search.Trim();
-
-            result = result.Where(p =>
-                p.Name.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase
-                ) ||
-                p.Description.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase
-                ) ||
-                p.Farmer.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase
-                ) ||
-                p.Location.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            );
-        }
-
-        // FILTER KATEGORI.
-        if (!string.IsNullOrWhiteSpace(category) &&
-            !string.Equals(
-                category.Trim(),
-                "Semua Produk",
-                StringComparison.OrdinalIgnoreCase
-            ))
-        {
-            result = result.Where(p =>
-                string.Equals(
-                    p.Category,
-                    category.Trim(),
-                    StringComparison.OrdinalIgnoreCase
-                )
-            );
-        }
-
-        // SORTING.
-        result = sortBy.Trim().ToLowerInvariant() switch
-        {
-            "price-asc" => result.OrderBy(p => p.Price),
-
-            "price-desc" => result.OrderByDescending(p => p.Price),
-
-            "rating" => result.OrderByDescending(p => p.Rating),
-
-            "newest" => result.OrderByDescending(p => p.Id),
-
-            _ => result.OrderByDescending(p => p.Reviews)
-        };
-
-        int totalItems = result.Count();
-
-        int totalPages = (int)Math.Ceiling(
-            totalItems / (double)pageSize
-        );
-
-        if (totalPages == 0)
-        {
-            page = 1;
-        }
-        else
-        {
-            page = Math.Min(page, totalPages);
-        }
-
-        List<Product> pagedProducts = result
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
-
-        return Ok(new
-        {
-            items = pagedProducts,
-            totalItems,
-            currentPage = page,
-            pageSize,
-            totalPages
-        });
+        return Ok(result);
     }
 
     // GET: api/products/3

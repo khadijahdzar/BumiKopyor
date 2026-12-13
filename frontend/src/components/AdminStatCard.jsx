@@ -1,3 +1,4 @@
+// frontend/src/components/AdminStatCard.jsx
 const PALETTE = {
   green: { icon: 'bg-[#ddf3e8] text-[#14744d]', progress: 'bg-[#14744d]' },
   lime: { icon: 'bg-[#e9f8c9] text-[#5b8d13]', progress: 'bg-[#65a30d]' },

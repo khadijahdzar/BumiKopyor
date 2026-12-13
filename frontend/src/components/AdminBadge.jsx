@@ -1,3 +1,4 @@
+// frontend/src/components/AdminBadge.jsx
 const STATUS_STYLES = {
   Aktif: 'bg-[#e8f6df] text-[#4e7a24]',
   Tersedia: 'bg-[#e8f6df] text-[#4e7a24]',
