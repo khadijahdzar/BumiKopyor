@@ -4,6 +4,7 @@ menggunakan pola Controller agar struktur backend lebih terorganisasi dan mudah 
 2. cd BumiKopyor.Api lalu dotnet run
 
 Pembuatan Login:
+cek role http://localhost:5263/api/auth/me
 cd backend/bumikopyor.api
 1. dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer --version 10.0.15
     tapi krena trouble security jadi:
@@ -53,9 +54,9 @@ Tahap 3 — Penyempurnaan
 - Status publikasi.
 - Penyempurnaan validasi.
 - Pengujian seluruh modul.
-
+===========================================================================
 1. CRUD Edukasi
-Belum dikerjakan
+Sudash dikerjakan
 
 Kondisi kode sekarang:
 - Artikel berasal dari educationArticles di adminData.js.
@@ -72,13 +73,7 @@ Rencana:
 6. Hubungkan halaman admin edukasi ke API.
 
 2. Status Publikasi
-Belum dikerjakan
-
-Kondisi kode sekarang:
-- Artikel memiliki status Terbit dan Draft.
-- Filter status sudah tersedia.
-- Namun, belum ada fungsi untuk mengubah status artikel.
-Rencana:
+Sudah dikerjakan
 1. Admin bisa menyimpan artikel sebagai Draft.
 2. Admin bisa menerbitkan artikel.
 3. Admin bisa mengubah artikel Terbit kembali menjadi Draft.
@@ -86,9 +81,8 @@ Rencana:
 5. Artikel Terbit dapat ditampilkan kepada pengunjung.
 
 3. Penyempurnaan Validasi
-Belum diperiksa
+Sudah dikerjakan
 
-Rencana:
 - Validasi judul dan isi artikel agar tidak kosong.
 - Validasi harga produk agar tidak negatif.
 - Validasi status produk dan mitra agar hanya menerima nilai yang diizinkan.
@@ -97,7 +91,7 @@ Rencana:
 - Berikan pesan error yang jelas jika data tidak valid.
 
 4. Pengujian Seluruh Modul
-Belum dilakukan menyeluruh
+Belum dilakukan menyeluruh!!
 
 Rencana:
 - Uji login dan logout admin.
@@ -107,3 +101,4 @@ Rencana:
 - Uji CRUD edukasi dan publikasi.
 - Uji dashboard dan grafik setelah integrasi database.
 - Uji validasi dan respons error.
+===========================================================================

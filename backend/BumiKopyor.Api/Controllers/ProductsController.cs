@@ -1,3 +1,4 @@
+
 using BumiKopyor.Api.DTOs;
 using BumiKopyor.Api.Models;
 
@@ -11,6 +12,10 @@ namespace BumiKopyor.Api.Controllers;
 public class ProductsController : ControllerBase
 {
     private static readonly object productsLock = new();
+
+    // ==========================================
+    // DATA PRODUK
+    // ==========================================
 
     private static readonly List<Product> products = new()
     {
@@ -46,7 +51,7 @@ public class ProductsController : ControllerBase
         {
             Id = 2,
             Name = "Daging Kopyor Beku Vakum 500g",
-            Description = "Daging kopyor murni dibekukan seketika (-18Â°C) tanpa pemanis buatan, siap olah hotel & resto.",
+            Description = "Daging kopyor murni dibekukan seketika (-18°C) tanpa pemanis buatan, siap olah hotel & resto.",
             Price = 58000,
             PriceLabel = "Kemasan 500g",
             Unit = "/pack",
@@ -1068,34 +1073,133 @@ public class ProductsController : ControllerBase
         }
     };
 
+    // ==========================================
     // PUBLIC PRODUCT ENDPOINTS
+    // ==========================================
+
     // GET: api/products
-    // Mengirim seluruh produk aktif sebagai array agar sesuai dengan
-    // kontrak data yang digunakan frontend katalog.
+    // Response tetap berbentuk object:
+    // items, totalItems, currentPage, pageSize, totalPages.
     [HttpGet]
     [AllowAnonymous]
-    public ActionResult<List<Product>> GetProducts()
+    public ActionResult<object> GetProducts(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? category = null,
+        [FromQuery] string? sortBy = "popular")
     {
-        List<Product> result;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
+        List<Product> productSnapshot;
+
+        // Salin data saat berada di dalam lock.
+        // Query selanjutnya dilakukan pada snapshot.
         lock (productsLock)
         {
-            result = products
-                .Where(p => !string.Equals(
-                    p.StockStatus,
-                    "inactive",
-                    StringComparison.OrdinalIgnoreCase
-                ))
-                .OrderByDescending(p => p.Reviews)
+            productSnapshot = products
                 .Select(CloneProduct)
                 .ToList();
         }
 
-        return Ok(result);
+        IEnumerable<Product> result = productSnapshot
+            .Where(p => !string.Equals(
+                p.StockStatus,
+                "inactive",
+                StringComparison.OrdinalIgnoreCase
+            ));
+
+        // SEARCH
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string keyword = search.Trim();
+
+            result = result.Where(p =>
+                ContainsText(p.Name, keyword) ||
+                ContainsText(p.Description, keyword) ||
+                ContainsText(p.Farmer, keyword) ||
+                ContainsText(p.Location, keyword)
+            );
+        }
+
+        // FILTER KATEGORI
+        if (!string.IsNullOrWhiteSpace(category) &&
+            !string.Equals(
+                category.Trim(),
+                "Semua Produk",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            string selectedCategory = category.Trim();
+
+            result = result.Where(p =>
+                string.Equals(
+                    p.Category,
+                    selectedCategory,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+        }
+
+        // SORTING
+        result = (sortBy ?? "popular").Trim().ToLowerInvariant() switch
+        {
+            "price-asc" or "price-low" =>
+                result.OrderBy(p => p.Price),
+
+            "price-desc" or "price-high" =>
+                result.OrderByDescending(p => p.Price),
+
+            "rating" =>
+                result.OrderByDescending(p => p.Rating),
+
+            "newest" =>
+                result.OrderByDescending(p => p.Id),
+
+            "popular" or "reviews" =>
+                result.OrderByDescending(p => p.Reviews),
+
+            _ =>
+                result.OrderByDescending(p => p.Reviews)
+        };
+
+        // Hitung jumlah produk sebelum pagination.
+        int totalItems = result.Count();
+
+        int totalPages = (int)Math.Ceiling(
+            totalItems / (double)pageSize
+        );
+
+        // Pastikan page tidak melebihi total halaman.
+        if (totalPages == 0)
+        {
+            page = 1;
+        }
+        else
+        {
+            page = Math.Min(page, totalPages);
+        }
+
+        // Ambil produk sesuai halaman.
+        List<Product> pagedProducts = result
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        // PENTING:
+        // Jangan mengubah response ini menjadi array langsung.
+        return Ok(new
+        {
+            items = pagedProducts,
+            totalItems,
+            currentPage = page,
+            pageSize,
+            totalPages
+        });
     }
 
     // GET: api/products/3
-    // Mengambil detail satu produk aktif berdasarkan ID.
+    // Mengambil detail produk aktif berdasarkan ID.
     [HttpGet("{id:int}")]
     [AllowAnonymous]
     public ActionResult<Product> GetProductById(int id)
@@ -1117,8 +1221,7 @@ public class ProductsController : ControllerBase
             string.Equals(
                 product.StockStatus,
                 "inactive",
-                StringComparison.OrdinalIgnoreCase
-            ))
+                StringComparison.OrdinalIgnoreCase))
         {
             return NotFound(new
             {
@@ -1129,9 +1232,12 @@ public class ProductsController : ControllerBase
         return Ok(product);
     }
 
+    // ==========================================
     // ADMIN PRODUCT ENDPOINTS
+    // ==========================================
+
     // GET: api/products/admin
-    // Mengambil seluruh produk, termasuk yang nonaktif.
+    // Mengambil semua produk termasuk inactive.
     [HttpGet("admin")]
     [Authorize(Roles = "admin")]
     public ActionResult<List<Product>> GetAdminProducts()
@@ -1156,11 +1262,16 @@ public class ProductsController : ControllerBase
     public ActionResult<Product> CreateProduct(
         [FromBody] ProductWriteRequest request)
     {
-        if (string.Equals(
-            request.StockStatus,
-            "inactive",
-            StringComparison.OrdinalIgnoreCase
-        ))
+        if (request == null)
+        {
+            return BadRequest(new
+            {
+                message = "Data produk wajib diisi."
+            });
+        }
+
+        // Produk baru hanya boleh available atau preorder.
+        if (!IsValidNewProductStatus(request.StockStatus))
         {
             return BadRequest(new
             {
@@ -1187,11 +1298,15 @@ public class ProductsController : ControllerBase
             ApplyProductRequest(product, request);
 
             products.Add(product);
+
+            // Buat salinan sebelum keluar dari lock.
+            product = CloneProduct(product);
         }
 
-        return Created(
-            $"/api/products/{product.Id}",
-            CloneProduct(product)
+        return CreatedAtAction(
+            nameof(GetProductById),
+            new { id = product.Id },
+            product
         );
     }
 
@@ -1203,6 +1318,24 @@ public class ProductsController : ControllerBase
         int id,
         [FromBody] ProductWriteRequest request)
     {
+        if (request == null)
+        {
+            return BadRequest(new
+            {
+                message = "Data produk wajib diisi."
+            });
+        }
+
+        // Perubahan status melalui PUT tetap menggunakan
+        // status produk yang valid.
+        if (!IsValidNewProductStatus(request.StockStatus))
+        {
+            return BadRequest(new
+            {
+                message = "StockStatus harus available atau preorder. Gunakan endpoint status untuk menonaktifkan produk."
+            });
+        }
+
         Product? updatedProduct;
 
         lock (productsLock)
@@ -1219,7 +1352,7 @@ public class ProductsController : ControllerBase
                 });
             }
 
-            // Rating, Reviews, Wishlist, dan Id tidak diubah.
+            // Id, Rating, Reviews, dan Wishlist tidak diubah.
             ApplyProductRequest(existingProduct, request);
 
             updatedProduct = CloneProduct(existingProduct);
@@ -1236,6 +1369,30 @@ public class ProductsController : ControllerBase
         int id,
         [FromBody] ProductStatusRequest request)
     {
+        if (request == null ||
+            string.IsNullOrWhiteSpace(request.StockStatus))
+        {
+            return BadRequest(new
+            {
+                message = "StockStatus wajib diisi."
+            });
+        }
+
+        string normalizedStatus = request.StockStatus
+            .Trim()
+            .ToLowerInvariant();
+
+        // Hanya tiga status ini yang diperbolehkan.
+        if (normalizedStatus != "available" &&
+            normalizedStatus != "preorder" &&
+            normalizedStatus != "inactive")
+        {
+            return BadRequest(new
+            {
+                message = "StockStatus harus available, preorder, atau inactive."
+            });
+        }
+
         Product? updatedProduct;
 
         lock (productsLock)
@@ -1252,9 +1409,7 @@ public class ProductsController : ControllerBase
                 });
             }
 
-            existingProduct.StockStatus = request.StockStatus
-                .Trim()
-                .ToLowerInvariant();
+            existingProduct.StockStatus = normalizedStatus;
 
             updatedProduct = CloneProduct(existingProduct);
         }
@@ -1263,7 +1418,7 @@ public class ProductsController : ControllerBase
     }
 
     // DELETE: api/products/3
-    // Menonaktifkan produk tanpa menghapus data permanen.
+    // Soft delete: produk dinonaktifkan, tidak dihapus permanen.
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "admin")]
     public ActionResult<object> DeleteProduct(int id)
@@ -1296,24 +1451,52 @@ public class ProductsController : ControllerBase
         });
     }
 
- 
+    // ==========================================
     // HELPER METHODS
+    // ==========================================
+
+    // Memeriksa status untuk POST dan PUT.
+    private static bool IsValidNewProductStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return false;
+        }
+
+        string normalizedStatus = status.Trim().ToLowerInvariant();
+
+        return normalizedStatus == "available" ||
+               normalizedStatus == "preorder";
+    }
+
+    // Membantu pencarian dengan aman.
+    private static bool ContainsText(
+        string? source,
+        string keyword)
+    {
+        return !string.IsNullOrEmpty(source) &&
+               source.Contains(
+                   keyword,
+                   StringComparison.OrdinalIgnoreCase
+               );
+    }
+
     // Memindahkan data yang boleh diedit dari request ke model.
     private static void ApplyProductRequest(
         Product product,
         ProductWriteRequest request)
     {
-        product.Name = request.Name.Trim();
-        product.Description = request.Description.Trim();
+        product.Name = request.Name?.Trim() ?? string.Empty;
+        product.Description = request.Description?.Trim() ?? string.Empty;
 
         product.Price = request.Price;
-        product.PriceLabel = request.PriceLabel.Trim();
-        product.Unit = request.Unit.Trim();
-        product.UnitDetail = request.UnitDetail.Trim();
+        product.PriceLabel = request.PriceLabel?.Trim() ?? string.Empty;
+        product.Unit = request.Unit?.Trim() ?? string.Empty;
+        product.UnitDetail = request.UnitDetail?.Trim() ?? string.Empty;
 
-        product.Farmer = request.Farmer.Trim();
-        product.Location = request.Location.Trim();
-        product.Category = request.Category.Trim();
+        product.Farmer = request.Farmer?.Trim() ?? string.Empty;
+        product.Location = request.Location?.Trim() ?? string.Empty;
+        product.Category = request.Category?.Trim() ?? string.Empty;
 
         product.Tags = request.Tags?
             .Where(tag => !string.IsNullOrWhiteSpace(tag))
@@ -1322,7 +1505,8 @@ public class ProductsController : ControllerBase
             .ToList() ?? [];
 
         product.Badges = request.Badges?
-            .Where(badge => badge != null &&
+            .Where(badge =>
+                badge != null &&
                 !string.IsNullOrWhiteSpace(badge.Label))
             .Select(badge => new ProductBadge
             {
@@ -1342,6 +1526,7 @@ public class ProductsController : ControllerBase
     }
 
     // Membuat salinan produk agar data List tidak dikirim langsung.
+    // Termasuk membuat salinan baru untuk Tags dan Badges.
     private static Product CloneProduct(Product product)
     {
         return new Product
@@ -1359,19 +1544,19 @@ public class ProductsController : ControllerBase
             Rating = product.Rating,
             Reviews = product.Reviews,
 
-            Badges = product.Badges
+            Badges = product.Badges?
                 .Select(badge => new ProductBadge
                 {
                     Label = badge.Label,
                     Variant = badge.Variant
                 })
-                .ToList(),
+                .ToList() ?? [],
 
             Farmer = product.Farmer,
             Location = product.Location,
             Category = product.Category,
 
-            Tags = product.Tags.ToList(),
+            Tags = product.Tags?.ToList() ?? [],
 
             Wishlist = product.Wishlist,
             StockStatus = product.StockStatus,
