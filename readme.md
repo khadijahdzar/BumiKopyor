@@ -31,4 +31,26 @@ List yang clear
 
 - CRUD produk	Belum ada	Endpoint tambah, ubah, hapus produk Status:otw ??
 
-3. 
+3. Tahap 1 — Fondasi 
+
+- Autentikasi admin.
+- JWT dan HttpOnly Cookie.
+- Proteksi endpoint admin.
+- CRUD produk.
+- Mempertahankan 40 produk.
+
+
+Tahap 2 — Operasional 
+
+- Manajemen pesanan.
+- Manajemen mitra.
+- Dashboard statistik.
+- Grafik penjualan.
+
+Tahap 3 — Penyempurnaan
+Prioritas menengah
+
+- CRUD edukasi.
+- Status publikasi.
+- Penyempurnaan validasi.
+- Pengujian seluruh modul.

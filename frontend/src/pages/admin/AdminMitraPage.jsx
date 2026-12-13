@@ -1,3 +1,4 @@
+// frontend/src/pages/admin/AdminMitraPage.jsx
 import { useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Check, CheckCircle2, Clock3, MapPin, Search, ShieldCheck, Trees, X } from 'lucide-react'

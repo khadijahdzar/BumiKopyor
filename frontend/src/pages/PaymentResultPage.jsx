@@ -1,3 +1,4 @@
+// frontend/src/pages/PaymentResultPage.jsx
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { BadgeCheck, Clock3, CircleAlert, RotateCcw, ArrowLeft, Truck } from 'lucide-react'
 import formatCurrency from '../utils/formatCurrency'

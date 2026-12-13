@@ -1,3 +1,4 @@
+// frontend/src/data/adminData.js
 // BACKEND TODO:
 // Retrieve orders, payment state, fulfillment state, carrier, and tracking data from the authorized order API.
 export const dashboardOrders = [

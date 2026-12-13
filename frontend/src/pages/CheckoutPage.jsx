@@ -1,3 +1,4 @@
+// frontend/src/pages/CheckoutPage.jsx
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'

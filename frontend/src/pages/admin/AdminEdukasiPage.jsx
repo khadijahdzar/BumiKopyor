@@ -1,3 +1,4 @@
+// frontend/src/pages/admin/AdminEdukasiPage.jsx
 import { useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { BookOpen, Eye, FileText, PenLine, Plus, Search, Sparkles } from 'lucide-react'

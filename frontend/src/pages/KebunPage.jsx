@@ -1,3 +1,4 @@
+// frontend/src/pages/KebunPage.jsx
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import {
