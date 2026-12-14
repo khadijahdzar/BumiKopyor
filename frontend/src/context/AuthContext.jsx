@@ -50,8 +50,63 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
-  // Memeriksa apakah sebelumnya admin sudah login.
-  // Berguna ketika halaman di-refresh.
+  // Login pengguna biasa menggunakan Google.
+  const loginWithGoogle = useCallback(async (credential) => {
+    if (!credential) {
+      throw new Error('Google ID Token tidak tersedia.')
+    }
+
+    // Ambil token CSRF dari backend.
+    const csrfResponse = await fetch(
+      `${API_BASE_URL}/api/auth/csrf`,
+      {
+        method: 'GET',
+        credentials: 'include'
+      }
+    )
+
+    const csrfData = await csrfResponse.json().catch(() => null)
+
+    if (!csrfResponse.ok || !csrfData?.token) {
+      throw new Error(
+        csrfData?.message || 'Gagal mempersiapkan keamanan login.'
+      )
+    }
+
+    // Kirim Google ID Token ke backend.
+    const response = await fetch(
+      `${API_BASE_URL}/api/auth/google`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': csrfData.token
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          credential
+        })
+      }
+    )
+
+    const data = await response.json().catch(() => null)
+
+    if (!response.ok) {
+      throw new Error(
+        data?.message || 'Login Google gagal.'
+      )
+    }
+
+    if (!data?.user) {
+      throw new Error('Respons login Google dari server tidak valid.')
+    }
+
+    setUser(data.user)
+
+    return true
+  }, [])
+
+  // Memulihkan sesi ketika halaman di-refresh.
   useEffect(() => {
     let isActive = true
 
@@ -96,7 +151,7 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  // Logout administrator melalui backend.
+  // Logout melalui backend.
   const logout = useCallback(async () => {
     try {
       await fetch(
@@ -121,9 +176,10 @@ export function AuthProvider({ children }) {
       isUser: user?.role === 'user',
       isLoading,
       login,
+      loginWithGoogle,
       logout,
     }),
-    [user, isLoading, login, logout],
+    [user, isLoading, login, loginWithGoogle, logout],
   )
 
   return (

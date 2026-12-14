@@ -1,9 +1,12 @@
 {
   "version": 2,
-  "dgSpecHash": "+kwF8Pa5If0=",
+  "dgSpecHash": "jBHF8d2oOrU=",
   "success": true,
   "projectFilePath": "C:\\project_web\\AspNet\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj",
   "expectedPackageFiles": [
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\google.apis\\1.79.0\\google.apis.1.79.0.nupkg.sha512",
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\google.apis.auth\\1.79.0\\google.apis.auth.1.79.0.nupkg.sha512",
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\google.apis.core\\1.79.0\\google.apis.core.1.79.0.nupkg.sha512",
     "C:\\Users\\Hype AMD\\.nuget\\packages\\microsoft.aspnetcore.authentication.jwtbearer\\10.0.15\\microsoft.aspnetcore.authentication.jwtbearer.10.0.15.nupkg.sha512",
     "C:\\Users\\Hype AMD\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.15\\microsoft.aspnetcore.openapi.10.0.15.nupkg.sha512",
     "C:\\Users\\Hype AMD\\.nuget\\packages\\microsoft.bcl.cryptography\\10.0.16\\microsoft.bcl.cryptography.10.0.16.nupkg.sha512",
@@ -14,7 +17,10 @@
     "C:\\Users\\Hype AMD\\.nuget\\packages\\microsoft.identitymodel.protocols.openidconnect\\8.19.2\\microsoft.identitymodel.protocols.openidconnect.8.19.2.nupkg.sha512",
     "C:\\Users\\Hype AMD\\.nuget\\packages\\microsoft.identitymodel.tokens\\8.19.2\\microsoft.identitymodel.tokens.8.19.2.nupkg.sha512",
     "C:\\Users\\Hype AMD\\.nuget\\packages\\microsoft.openapi\\2.13.0\\microsoft.openapi.2.13.0.nupkg.sha512",
-    "C:\\Users\\Hype AMD\\.nuget\\packages\\system.identitymodel.tokens.jwt\\8.19.2\\system.identitymodel.tokens.jwt.8.19.2.nupkg.sha512"
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\newtonsoft.json\\13.0.4\\newtonsoft.json.13.0.4.nupkg.sha512",
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\system.codedom\\7.0.0\\system.codedom.7.0.0.nupkg.sha512",
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\system.identitymodel.tokens.jwt\\8.19.2\\system.identitymodel.tokens.jwt.8.19.2.nupkg.sha512",
+    "C:\\Users\\Hype AMD\\.nuget\\packages\\system.management\\7.0.2\\system.management.7.0.2.nupkg.sha512"
   ],
   "logs": []
 }

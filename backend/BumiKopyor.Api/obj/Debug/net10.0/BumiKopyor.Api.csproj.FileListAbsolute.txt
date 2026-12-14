@@ -41,3 +41,10 @@ C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Micros
 C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Protocols.OpenIdConnect.dll
 C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Microsoft.IdentityModel.Tokens.dll
 C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\System.IdentityModel.Tokens.Jwt.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Google.Apis.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Google.Apis.Auth.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Google.Apis.Core.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\Newtonsoft.Json.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\System.CodeDom.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\System.Management.dll
+C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api\bin\Debug\net10.0\runtimes\win\lib\net7.0\System.Management.dll

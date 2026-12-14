@@ -1,4 +1,5 @@
 // backend/BumiKopyor.Api/Program.cs
+
 using System.Security.Claims;
 using System.Text;
 
@@ -32,7 +33,22 @@ if (string.IsNullOrWhiteSpace(jwtIssuer) ||
 }
 
 // Services
-builder.Services.AddControllers();
+// AddControllersWithViews diperlukan karena GoogleLogin
+// menggunakan atribut ValidateAntiForgeryToken.
+builder.Services.AddControllersWithViews();
+
+// Perlindungan CSRF.
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+
+    options.Cookie.Name = "BumiKopyor.AntiForgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.None
+        : CookieSecurePolicy.Always;
+});
 
 // CORS untuk frontend React.
 builder.Services.AddCors(options =>
@@ -79,9 +95,18 @@ builder.Services
         {
             OnMessageReceived = context =>
             {
-                context.Token = context.Request.Cookies[
+                var adminToken = context.Request.Cookies[
                     AuthController.AccessTokenCookieName
                 ];
+
+                var userToken = context.Request.Cookies[
+                    AuthController.UserAccessTokenCookieName
+                ];
+
+                // Login admin dan Google Login saling menggantikan sesi.
+                context.Token = !string.IsNullOrWhiteSpace(adminToken)
+                    ? adminToken
+                    : userToken;
 
                 return Task.CompletedTask;
             }

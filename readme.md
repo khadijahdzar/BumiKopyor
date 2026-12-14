@@ -102,3 +102,12 @@ Rencana:
 - Uji dashboard dan grafik setelah integrasi database.
 - Uji validasi dan respons error.
 ===========================================================================
+
+4. login
+cd C:\project_web\AspNet\BumiKopyor\backend\BumiKopyor.Api
+dotnet add package Google.Apis.Auth --version 1.79.0
+dotnet user-secrets set "Google:ClientId" "CLIENT_ID_KAMU.apps.googleusercontent.com"
+<!-- frontend/.env.local isi  dengan -->
+VITE_GOOGLE_CLIENT_ID=ISI_GOOGLE_CLIENT_ID_DI_SINI
+
+5. profile,login,nav bar,checkout ,payment

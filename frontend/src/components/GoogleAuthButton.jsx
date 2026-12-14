@@ -1,82 +1,182 @@
-import { useEffect, useRef, useState } from 'react'
+// frontend/src/components/GoogleAuthButton.jsx
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export default function GoogleAuthButton({ label, onGoogleAuth }) {
   const [status, setStatus] = useState('idle')
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const buttonRef = useRef(null)
   const timerRef = useRef(null)
   const requestRef = useRef(0)
 
-  useEffect(() => () => window.clearTimeout(timerRef.current), [])
-
-  const handleClick = () => {
+  const handleClick = useCallback(async (response) => {
     const requestId = ++requestRef.current
-    window.clearTimeout(timerRef.current)
-    setStatus('loading')
 
-    // BACKEND TODO:
-    // Integrate Google OAuth authentication.
-    // Validate Google identity token on the backend.
-    // Create or retrieve the user account after successful authentication.
-    // Establish a secure authenticated session.
-    // Handle existing accounts linked to Google.
-    // Handle account registration and duplicate email scenarios.
-    if (typeof onGoogleAuth !== 'function') {
-      timerRef.current = window.setTimeout(() => {
-        if (requestRef.current === requestId) setStatus('error')
-      }, 700)
+    window.clearTimeout(timerRef.current)
+
+    if (!response?.credential) {
+      setErrorMessage('Google tidak memberikan ID Token.')
+      setStatus('error')
       return
     }
 
-    Promise.resolve(onGoogleAuth())
-      .then((result) => {
-        if (requestRef.current !== requestId) return
-        if (result === 'cancelled') setStatus('cancelled')
-        else if (result === true) setStatus('success')
-        else setStatus('error')
-      })
-      .catch(() => {
-        if (requestRef.current === requestId) setStatus('error')
-      })
-  }
+    if (typeof onGoogleAuth !== 'function') {
+      setErrorMessage('Fungsi autentikasi belum tersedia.')
+      setStatus('error')
+      return
+    }
 
-  const cancel = () => {
-    requestRef.current += 1
-    window.clearTimeout(timerRef.current)
-    setStatus('cancelled')
-  }
+    setStatus('loading')
+    setErrorMessage('')
+
+    try {
+      const result = await onGoogleAuth(response.credential)
+
+      if (requestRef.current !== requestId) return
+
+      if (result === true) {
+        setStatus('success')
+      } else {
+        setErrorMessage('Login Google gagal. Silakan coba kembali.')
+        setStatus('error')
+      }
+    } catch (error) {
+      if (requestRef.current !== requestId) return
+
+      setErrorMessage(
+        error.message || 'Login Google gagal. Silakan coba kembali.'
+      )
+
+      setStatus('error')
+    }
+  }, [onGoogleAuth])
+
+  useEffect(() => {
+    let isActive = true
+    let script = null
+
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+
+    if (!clientId) {
+      setErrorMessage('Google Client ID belum dikonfigurasi.')
+      setStatus('error')
+
+      return () => {
+        isActive = false
+        window.clearTimeout(timerRef.current)
+      }
+    }
+
+    const initializeGoogle = () => {
+      if (!isActive || !buttonRef.current) return
+
+      if (!window.google?.accounts?.id) {
+        setErrorMessage('Layanan Google gagal dimuat.')
+        setStatus('error')
+        return
+      }
+
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleClick,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      })
+
+      buttonRef.current.innerHTML = ''
+
+      const width = Math.min(
+        400,
+        Math.max(200, buttonRef.current.clientWidth)
+      )
+
+      window.google.accounts.id.renderButton(
+        buttonRef.current,
+        {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: label?.toLowerCase().includes('daftar')
+            ? 'signup_with'
+            : 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'left',
+          width,
+        }
+      )
+
+      setStatus('idle')
+      setErrorMessage('')
+    }
+
+    const handleScriptError = () => {
+      if (!isActive) return
+
+      setErrorMessage('Tidak dapat memuat layanan Google.')
+      setStatus('error')
+    }
+
+    if (window.google?.accounts?.id) {
+      initializeGoogle()
+    } else {
+      script = document.getElementById(
+        'google-identity-services'
+      )
+
+      if (!script) {
+        script = document.createElement('script')
+        script.id = 'google-identity-services'
+        script.src = 'https://accounts.google.com/gsi/client'
+        script.async = true
+        script.defer = true
+      }
+
+      script.addEventListener('load', initializeGoogle)
+      script.addEventListener('error', handleScriptError)
+
+      if (!script.isConnected) {
+        document.head.appendChild(script)
+      }
+    }
+
+    return () => {
+      isActive = false
+
+      if (script) {
+        script.removeEventListener('load', initializeGoogle)
+        script.removeEventListener('error', handleScriptError)
+      }
+
+      window.clearTimeout(timerRef.current)
+    }
+  }, [handleClick, label])
 
   const message = {
-    loading: 'Menghubungkan ke Google...',
-    error: 'Login dengan Google belum dapat dilakukan. Silakan coba kembali.',
-    cancelled: 'Proses login dibatalkan.',
+    loading: 'Memverifikasi akun Google melalui server...',
     success: 'Autentikasi Google berhasil.',
+    error: errorMessage,
   }[status]
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={status === 'loading'}
-        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-800 transition hover:border-gray-300 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14452B] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
-      >
-        <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
-          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" transform="translate(0 5)" />
-          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.75 7.18l7.73 6C44.43 38.05 46.98 31.91 46.98 24.55Z" />
-          <path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19Z" transform="translate(0 5)" />
-          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.44-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" transform="translate(0 -5)" />
-        </svg>
-        {status === 'loading' ? 'Menghubungkan...' : label}
-      </button>
-      {status === 'loading' && (
-        <button type="button" onClick={cancel} className="mt-2 w-full text-center text-xs font-medium text-gray-500 underline-offset-2 hover:text-[#14452B] hover:underline">
-          Batalkan
-        </button>
-      )}
+    <div className="w-full">
+      <div
+        ref={buttonRef}
+        className={`flex min-h-12 w-full justify-center ${
+          status === 'loading'
+            ? 'pointer-events-none opacity-60'
+            : ''
+        }`}
+      />
+
       {message && (
         <p
           role={status === 'error' ? 'alert' : 'status'}
           className={`mt-2 text-center text-xs ${
-            status === 'error' ? 'text-red-700' : status === 'success' ? 'text-green-700' : 'text-gray-500'
+            status === 'error'
+              ? 'text-red-700'
+              : status === 'success'
+                ? 'text-green-700'
+                : 'text-gray-500'
           }`}
         >
           {message}

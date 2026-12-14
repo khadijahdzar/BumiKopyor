@@ -1,11 +1,15 @@
 // backend/BumiKopyor.Api/Controllers/AuthController.cs
+
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Net.Http;
 
 using BumiKopyor.Api.DTOs;
+using Google.Apis.Auth;
 
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
@@ -16,7 +20,11 @@ namespace BumiKopyor.Api.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    public const string AccessTokenCookieName = "bumikopyor_admin_session";
+    public const string AccessTokenCookieName =
+        "bumikopyor_admin_session";
+
+    public const string UserAccessTokenCookieName =
+        "bumikopyor_user_session";
 
     private static readonly TimeSpan TokenLifetime =
         TimeSpan.FromMinutes(30);
@@ -32,8 +40,23 @@ public class AuthController : ControllerBase
         _environment = environment;
     }
 
+    // GET: api/auth/csrf
+    // Menghasilkan token perlindungan CSRF untuk Google Login.
+    [HttpGet("csrf")]
+    [AllowAnonymous]
+    public IActionResult GetCsrfToken(
+        [FromServices] IAntiforgery antiforgery)
+    {
+        var tokens = antiforgery.GetAndStoreTokens(HttpContext);
+
+        return Ok(new
+        {
+            token = tokens.RequestToken
+        });
+    }
+
     // POST: api/auth/login
-    // Memeriksa email dan password administrator.
+    // Login administrator menggunakan email dan password.
     [HttpPost("login")]
     [AllowAnonymous]
     public IActionResult Login([FromBody] AdminLoginRequest request)
@@ -41,7 +64,6 @@ public class AuthController : ControllerBase
         var configuredEmail = _configuration["AdminAuth:Email"];
         var configuredPassword = _configuration["AdminAuth:Password"];
 
-        // Pastikan konfigurasi akun admin sudah tersedia.
         if (string.IsNullOrWhiteSpace(configuredEmail) ||
             string.IsNullOrEmpty(configuredPassword))
         {
@@ -51,14 +73,12 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Periksa email.
         bool emailMatches = string.Equals(
             request.Email.Trim(),
             configuredEmail.Trim(),
             StringComparison.OrdinalIgnoreCase
         );
 
-        // Periksa password dengan perbandingan waktu konstan.
         byte[] submittedPasswordBytes = Encoding.UTF8.GetBytes(
             request.Password
         );
@@ -82,7 +102,6 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Ambil konfigurasi JWT.
         var jwtKey = _configuration["Jwt:Key"];
         var jwtIssuer = _configuration["Jwt:Issuer"];
         var jwtAudience = _configuration["Jwt:Audience"];
@@ -97,11 +116,11 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Buat identitas administrator di dalam token.
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, configuredEmail),
             new Claim(ClaimTypes.Name, configuredEmail),
+            new Claim(ClaimTypes.Email, configuredEmail),
             new Claim(ClaimTypes.Role, "admin")
         };
 
@@ -128,19 +147,25 @@ public class AuthController : ControllerBase
         string accessToken = new JwtSecurityTokenHandler()
             .WriteToken(token);
 
-        // Simpan JWT dalam HttpOnly Cookie.
+        // Hapus sesi pengguna biasa jika sedang ada.
+        Response.Cookies.Delete(
+            UserAccessTokenCookieName,
+            CreateCookieDeletionOptions()
+        );
+
+        // Simpan JWT administrator dalam HttpOnly Cookie.
         Response.Cookies.Append(
             AccessTokenCookieName,
             accessToken,
             CreateCookieOptions(expiresAt)
         );
 
-        // Kirim identitas admin ke frontend.
-        // Token tidak dikirim melalui JSON.
         return Ok(new
         {
             user = new
             {
+                id = configuredEmail,
+                name = configuredEmail,
                 email = configuredEmail,
                 role = "admin"
             },
@@ -148,20 +173,221 @@ public class AuthController : ControllerBase
         });
     }
 
-    // GET: api/auth/me
-    // Memeriksa apakah sesi administrator masih valid.
-    [HttpGet("me")]
-    [Authorize(Roles = "admin")]
-    public IActionResult GetCurrentUser()
+    // POST: api/auth/google
+    // Memvalidasi Google ID Token dan membuat sesi pengguna.
+    [HttpPost("google")]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GoogleLogin(
+        [FromBody] GoogleLoginRequest request)
     {
-        string? email = User.FindFirst(ClaimTypes.Name)?.Value;
+        var googleClientId = _configuration["Google:ClientId"];
+
+        if (string.IsNullOrWhiteSpace(googleClientId) ||
+            googleClientId == "ISI_GOOGLE_CLIENT_ID_DI_SINI")
+        {
+            return StatusCode(503, new
+            {
+                message = "Google Client ID belum dikonfigurasi dengan benar."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Credential))
+        {
+            return BadRequest(new
+            {
+                message = "Google ID Token tidak boleh kosong."
+            });
+        }
+
+        GoogleJsonWebSignature.Payload googlePayload;
+
+        try
+        {
+            // Validasi signature, masa berlaku, issuer,
+            // dan audience Google ID Token.
+            googlePayload = await GoogleJsonWebSignature.ValidateAsync(
+                request.Credential,
+                new GoogleJsonWebSignature.ValidationSettings
+                {
+                    Audience = new[] { googleClientId }
+                }
+            );
+        }
+        catch (InvalidJwtException)
+        {
+            return Unauthorized(new
+            {
+                message = "Token Google tidak valid atau sudah kedaluwarsa."
+            });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(503, new
+            {
+                message = "Layanan verifikasi Google sedang tidak tersedia."
+            });
+        }
+        catch (TaskCanceledException)
+        {
+            return StatusCode(503, new
+            {
+                message = "Verifikasi Google mengalami batas waktu."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(googlePayload.Subject) ||
+            string.IsNullOrWhiteSpace(googlePayload.Email))
+        {
+            return Unauthorized(new
+            {
+                message = "Informasi akun Google tidak lengkap."
+            });
+        }
+
+        if (!googlePayload.EmailVerified)
+        {
+            return Unauthorized(new
+            {
+                message = "Email Google belum terverifikasi."
+            });
+        }
+
+        var jwtKey = _configuration["Jwt:Key"];
+        var jwtIssuer = _configuration["Jwt:Issuer"];
+        var jwtAudience = _configuration["Jwt:Audience"];
+
+        if (string.IsNullOrWhiteSpace(jwtKey) ||
+            string.IsNullOrWhiteSpace(jwtIssuer) ||
+            string.IsNullOrWhiteSpace(jwtAudience))
+        {
+            return StatusCode(503, new
+            {
+                message = "Konfigurasi autentikasi belum lengkap."
+            });
+        }
+
+        string displayName = string.IsNullOrWhiteSpace(googlePayload.Name)
+            ? googlePayload.Email
+            : googlePayload.Name;
+
+        // Google Login hanya memberikan role user.
+        var claims = new List<Claim>
+        {
+            new Claim(
+                ClaimTypes.NameIdentifier,
+                googlePayload.Subject
+            ),
+
+            new Claim(
+                ClaimTypes.Name,
+                displayName
+            ),
+
+            new Claim(
+                ClaimTypes.Email,
+                googlePayload.Email
+            ),
+
+            new Claim(
+                ClaimTypes.Role,
+                "user"
+            )
+        };
+
+        if (!string.IsNullOrWhiteSpace(googlePayload.Picture))
+        {
+            claims.Add(
+                new Claim("picture", googlePayload.Picture)
+            );
+        }
+
+        var signingKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(jwtKey)
+        );
+
+        var signingCredentials = new SigningCredentials(
+            signingKey,
+            SecurityAlgorithms.HmacSha256
+        );
+
+        var expiresAt = DateTimeOffset.UtcNow.Add(TokenLifetime);
+
+        var token = new JwtSecurityToken(
+            issuer: jwtIssuer,
+            audience: jwtAudience,
+            claims: claims,
+            notBefore: DateTime.UtcNow,
+            expires: expiresAt.UtcDateTime,
+            signingCredentials: signingCredentials
+        );
+
+        string accessToken = new JwtSecurityTokenHandler()
+            .WriteToken(token);
+
+        // Hapus sesi admin agar jenis sesi tidak bertabrakan.
+        Response.Cookies.Delete(
+            AccessTokenCookieName,
+            CreateCookieDeletionOptions()
+        );
+
+        // Simpan JWT pengguna dalam cookie terpisah.
+        Response.Cookies.Append(
+            UserAccessTokenCookieName,
+            accessToken,
+            CreateCookieOptions(expiresAt)
+        );
 
         return Ok(new
         {
             user = new
             {
+                id = googlePayload.Subject,
+                name = displayName,
+                email = googlePayload.Email,
+                picture = googlePayload.Picture,
+                role = "user"
+            },
+
+            message = "Login Google berhasil."
+        });
+    }
+
+    // GET: api/auth/me
+    // Memeriksa sesi admin atau pengguna biasa.
+    [HttpGet("me")]
+    [Authorize]
+    public IActionResult GetCurrentUser()
+    {
+        string? id = User.FindFirst(
+            ClaimTypes.NameIdentifier
+        )?.Value;
+
+        string? name = User.FindFirst(
+            ClaimTypes.Name
+        )?.Value;
+
+        string? email = User.FindFirst(
+            ClaimTypes.Email
+        )?.Value ?? id;
+
+        string? picture = User.FindFirst(
+            "picture"
+        )?.Value;
+
+        string? role = User.FindFirst(
+            ClaimTypes.Role
+        )?.Value;
+
+        return Ok(new
+        {
+            user = new
+            {
+                id,
+                name,
                 email,
-                role = "admin"
+                picture,
+                role
             }
         });
     }
@@ -174,13 +400,12 @@ public class AuthController : ControllerBase
     {
         Response.Cookies.Delete(
             AccessTokenCookieName,
-            new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = !_environment.IsDevelopment(),
-                SameSite = SameSiteMode.Lax,
-                Path = "/"
-            }
+            CreateCookieDeletionOptions()
+        );
+
+        Response.Cookies.Delete(
+            UserAccessTokenCookieName,
+            CreateCookieDeletionOptions()
         );
 
         return Ok(new
@@ -202,6 +427,18 @@ public class AuthController : ControllerBase
             Expires = expiresAt,
             MaxAge = TokenLifetime,
             IsEssential = true
+        };
+    }
+
+    // Pengaturan ketika menghapus cookie.
+    private CookieOptions CreateCookieDeletionOptions()
+    {
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !_environment.IsDevelopment(),
+            SameSite = SameSiteMode.Lax,
+            Path = "/"
         };
     }
 }

@@ -1,3 +1,4 @@
+// frontend/src/pages/LoginPage.jsx
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'motion/react'
@@ -6,7 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import GoogleAuthButton from '../components/GoogleAuthButton'
 
 export default function LoginPage() {
-  const { isAuthenticated, isAdmin } = useAuth()
+  const { isAuthenticated, isAdmin, loginWithGoogle } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -23,10 +24,9 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
 
-    // BACKEND TODO:
-    // Verify credentials through the authentication API, establish a secure session, and return a server-verified user role.
+    // Login email dan password belum dihubungkan ke backend.
     setTimeout(() => {
-      setError('Login belum dapat dilakukan karena layanan autentikasi belum terhubung.')
+      setError('Login menggunakan email dan password belum tersedia.')
       setLoading(false)
     }, 400)
   }
@@ -41,15 +41,19 @@ export default function LoginPage() {
             aria-hidden="true"
             className="absolute inset-0 -z-20 h-full w-full object-contain"
           />
+
           <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0d2e1c]/95 via-[#0d2e1c]/50 to-[#0d2e1c]/15" />
+
           <div className="max-w-md text-white">
             <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/80">
               <Leaf className="h-4 w-4" />
               BumiKopyor
             </span>
+
             <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
               Senang melihatmu kembali.
             </h1>
+
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/75">
               Temukan kopyor asli Pati dan produk pilihan langsung dari petani mitra.
             </p>
@@ -63,17 +67,30 @@ export default function LoginPage() {
           className="flex items-center px-6 py-9 sm:px-10 lg:px-12"
         >
           <div className="mx-auto w-full max-w-md">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#28633d]">Akun BumiKopyor</p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#113B24] sm:text-3xl">Selamat Datang Kembali</h2>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#28633d]">
+              Akun BumiKopyor
+            </p>
+
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#113B24] sm:text-3xl">
+              Selamat Datang Kembali
+            </h2>
+
             <p className="mt-2 text-sm leading-relaxed text-gray-500">
               Masuk untuk melanjutkan menjelajahi produk dan kebun mitra.
             </p>
 
             <form onSubmit={handleSubmit} className="mt-7 space-y-4">
               <div>
-                <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-gray-700">Email</label>
+                <label
+                  htmlFor="login-email"
+                  className="mb-1.5 block text-xs font-semibold text-gray-700"
+                >
+                  Email
+                </label>
+
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+
                   <input
                     id="login-email"
                     type="email"
@@ -86,10 +103,18 @@ export default function LoginPage() {
                   />
                 </div>
               </div>
+
               <div>
-                <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-gray-700">Kata sandi</label>
+                <label
+                  htmlFor="login-password"
+                  className="mb-1.5 block text-xs font-semibold text-gray-700"
+                >
+                  Kata sandi
+                </label>
+
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
@@ -100,18 +125,32 @@ export default function LoginPage() {
                     required
                     className="w-full rounded-xl border border-gray-200 bg-[#F7F9F6] py-3 pl-10 pr-12 text-sm outline-none transition focus:border-[#14452B] focus:bg-white focus:ring-2 focus:ring-[#14452B]/15"
                   />
+
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition hover:text-[#14452B]"
-                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    aria-label={
+                      showPassword
+                        ? 'Sembunyikan kata sandi'
+                        : 'Tampilkan kata sandi'
+                    }
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword
+                      ? <EyeOff className="h-4 w-4" />
+                      : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
 
-              {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{error}</p>}
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600"
+                >
+                  {error}
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -119,6 +158,7 @@ export default function LoginPage() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#14452B] py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#113B24] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? 'Memproses...' : 'Masuk'}
+
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </button>
             </form>
@@ -128,13 +168,25 @@ export default function LoginPage() {
               ATAU
               <span className="h-px flex-1 bg-gray-200" />
             </div>
-            <GoogleAuthButton label="Lanjutkan dengan Google" />
+
+            <GoogleAuthButton
+              label="Lanjutkan dengan Google"
+              onGoogleAuth={loginWithGoogle}
+            />
 
             <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-400">
-              Formulir ini belum mengautentikasi pengguna. Login memerlukan layanan autentikasi yang terhubung.
+              Login email dan kata sandi belum terhubung. Login Google
+              menggunakan verifikasi dari backend BumiKopyor.
             </p>
+
             <p className="mt-6 text-center text-sm text-gray-500">
-              Belum punya akun? <Link to="/daftar" className="font-semibold text-[#14452B] hover:underline">Daftar sekarang</Link>
+              Belum punya akun?{' '}
+              <Link
+                to="/daftar"
+                className="font-semibold text-[#14452B] hover:underline"
+              >
+                Daftar sekarang
+              </Link>
             </p>
           </div>
         </motion.section>
