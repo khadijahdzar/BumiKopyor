@@ -1,9 +1,9 @@
 // backend/BumiKopyor.Api/Program.cs
-
 using System.Security.Claims;
 using System.Text;
 
 using BumiKopyor.Api.Controllers;
+using BumiKopyor.Api.Services;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -33,9 +33,14 @@ if (string.IsNullOrWhiteSpace(jwtIssuer) ||
 }
 
 // Services
-// AddControllersWithViews diperlukan karena GoogleLogin
-// menggunakan atribut ValidateAntiForgeryToken.
 builder.Services.AddControllersWithViews();
+
+// HTTP Client untuk komunikasi dengan Midtrans.
+builder.Services.AddHttpClient();
+
+// Penyimpanan pesanan sementara.
+// Nanti dapat diganti dengan repository MongoDB.
+builder.Services.AddSingleton<PaymentOrderStore>();
 
 // Perlindungan CSRF.
 builder.Services.AddAntiforgery(options =>

@@ -9,7 +9,7 @@ namespace BumiKopyor.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ProductsController : ControllerBase
+public partial class ProductsController : ControllerBase
 {
     private static readonly object productsLock = new();
 
