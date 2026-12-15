@@ -1,23 +1,23 @@
 {
   "format": 1,
   "restore": {
-    "C:\\project_web\\AspNet\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj": {}
+    "C:\\Lomba\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj": {}
   },
   "projects": {
-    "C:\\project_web\\AspNet\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj": {
+    "C:\\Lomba\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\project_web\\AspNet\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj",
+        "projectUniqueName": "C:\\Lomba\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj",
         "projectName": "BumiKopyor.Api",
-        "projectPath": "C:\\project_web\\AspNet\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj",
-        "packagesPath": "C:\\Users\\Hype AMD\\.nuget\\packages\\",
-        "outputPath": "C:\\project_web\\AspNet\\BumiKopyor\\backend\\BumiKopyor.Api\\obj\\",
+        "projectPath": "C:\\Lomba\\BumiKopyor\\backend\\BumiKopyor.Api\\BumiKopyor.Api.csproj",
+        "packagesPath": "C:\\Users\\user\\.nuget\\packages\\",
+        "outputPath": "C:\\Lomba\\BumiKopyor\\backend\\BumiKopyor.Api\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
         ],
         "configFilePaths": [
-          "C:\\Users\\Hype AMD\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Users\\user\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
@@ -45,7 +45,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "10.0.400"
+        "SdkAnalysisLevel": "10.0.300"
       },
       "frameworks": {
         "net10.0": {
@@ -67,6 +67,10 @@
             "Microsoft.Bcl.Cryptography": {
               "target": "Package",
               "version": "[10.0.16, )"
+            },
+            "MongoDB.Driver": {
+              "target": "Package",
+              "version": "[3.14.1, )"
             }
           },
           "imports": [
@@ -88,7 +92,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.302/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.AspNetCore": "(,10.0.32767]",
             "Microsoft.AspNetCore.Antiforgery": "(,10.0.32767]",

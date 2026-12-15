@@ -3,9 +3,11 @@ using System.Globalization;
 
 using BumiKopyor.Api.DTOs;
 using BumiKopyor.Api.Models;
+using BumiKopyor.Api.Services;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Driver;
 
 namespace BumiKopyor.Api.Controllers;
 
@@ -13,9 +15,23 @@ namespace BumiKopyor.Api.Controllers;
 [Route("api/[controller]")]
 public class EducationController : ControllerBase
 {
-    private static readonly object educationArticlesLock = new();
+    private readonly IMongoCollection<EducationArticle> _articles;
 
-    private static readonly List<EducationArticle> educationArticles = new()
+    public EducationController(MongoDbContext dbContext)
+    {
+        _articles = dbContext.EducationArticles;
+        EnsureSeeded();
+    }
+
+    private void EnsureSeeded()
+    {
+        if (_articles.CountDocuments(FilterDefinition<EducationArticle>.Empty) == 0)
+        {
+            _articles.InsertMany(SeedEducationArticles);
+        }
+    }
+
+    private static readonly List<EducationArticle> SeedEducationArticles = new()
     {
         // ARTIKEL 1
         new EducationArticle
@@ -159,22 +175,10 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
     [AllowAnonymous]
     public ActionResult<List<EducationArticle>> GetArticles()
     {
-        List<EducationArticle> result;
-
-        lock (educationArticlesLock)
-        {
-            result = educationArticles
-                .Where(article =>
-                    string.Equals(
-                        article.Status,
-                        "Terbit",
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
-                .OrderByDescending(article => article.Id)
-                .Select(CloneEducationArticle)
-                .ToList();
-        }
+        var result = _articles
+            .Find(a => a.Status == "Terbit" || a.Status == "terbit")
+            .SortByDescending(a => a.Id)
+            .ToList();
 
         return Ok(result);
     }
@@ -185,19 +189,7 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
     [AllowAnonymous]
     public ActionResult<EducationArticle> GetArticleById(int id)
     {
-        EducationArticle? article;
-
-        lock (educationArticlesLock)
-        {
-            EducationArticle? existingArticle =
-                educationArticles.FirstOrDefault(
-                    item => item.Id == id
-                );
-
-            article = existingArticle == null
-                ? null
-                : CloneEducationArticle(existingArticle);
-        }
+        var article = _articles.Find(a => a.Id == id).FirstOrDefault();
 
         if (article == null ||
             !string.Equals(
@@ -225,15 +217,10 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
     [Authorize(Roles = "admin")]
     public ActionResult<List<EducationArticle>> GetAdminArticles()
     {
-        List<EducationArticle> result;
-
-        lock (educationArticlesLock)
-        {
-            result = educationArticles
-                .OrderByDescending(article => article.Id)
-                .Select(CloneEducationArticle)
-                .ToList();
-        }
+        var result = _articles
+            .Find(FilterDefinition<EducationArticle>.Empty)
+            .SortByDescending(a => a.Id)
+            .ToList();
 
         return Ok(result);
     }
@@ -253,32 +240,30 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
             });
         }
 
-        EducationArticle article;
+        var lastArticle = _articles
+            .Find(FilterDefinition<EducationArticle>.Empty)
+            .SortByDescending(a => a.Id)
+            .FirstOrDefault();
 
-        lock (educationArticlesLock)
+        int nextId = lastArticle == null ? 1 : lastArticle.Id + 1;
+
+        var article = new EducationArticle
         {
-            int nextId = educationArticles.Count == 0
-                ? 1
-                : educationArticles.Max(item => item.Id) + 1;
+            Id = nextId
+        };
 
-            article = new EducationArticle
-            {
-                Id = nextId
-            };
+        ApplyEducationArticleRequest(
+            article,
+            request,
+            status
+        );
 
-            ApplyEducationArticleRequest(
-                article,
-                request,
-                status
-            );
-
-            educationArticles.Add(article);
-        }
+        _articles.InsertOne(article);
 
         return CreatedAtAction(
             nameof(GetAdminArticles),
             null,
-            CloneEducationArticle(article)
+            article
         );
     }
 
@@ -298,33 +283,26 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
             });
         }
 
-        EducationArticle? updatedArticle;
+        var filter = Builders<EducationArticle>.Filter.Eq(a => a.Id, id);
+        var existingArticle = _articles.Find(filter).FirstOrDefault();
 
-        lock (educationArticlesLock)
+        if (existingArticle == null)
         {
-            EducationArticle? existingArticle =
-                educationArticles.FirstOrDefault(
-                    article => article.Id == id
-                );
-
-            if (existingArticle == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Artikel dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            ApplyEducationArticleRequest(
-                existingArticle,
-                request,
-                status
-            );
-
-            updatedArticle = CloneEducationArticle(existingArticle);
+                message = $"Artikel dengan ID {id} tidak ditemukan."
+            });
         }
 
-        return Ok(updatedArticle);
+        ApplyEducationArticleRequest(
+            existingArticle,
+            request,
+            status
+        );
+
+        _articles.ReplaceOne(filter, existingArticle);
+
+        return Ok(existingArticle);
     }
 
     // PATCH: api/education/1/status
@@ -343,30 +321,23 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
             });
         }
 
-        EducationArticle? updatedArticle;
+        var filter = Builders<EducationArticle>.Filter.Eq(a => a.Id, id);
+        var existingArticle = _articles.Find(filter).FirstOrDefault();
 
-        lock (educationArticlesLock)
+        if (existingArticle == null)
         {
-            EducationArticle? existingArticle =
-                educationArticles.FirstOrDefault(
-                    article => article.Id == id
-                );
-
-            if (existingArticle == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Artikel dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            existingArticle.Status = status;
-            existingArticle.Date = FormatDate();
-
-            updatedArticle = CloneEducationArticle(existingArticle);
+                message = $"Artikel dengan ID {id} tidak ditemukan."
+            });
         }
 
-        return Ok(updatedArticle);
+        existingArticle.Status = status;
+        existingArticle.Date = FormatDate();
+
+        _articles.ReplaceOne(filter, existingArticle);
+
+        return Ok(existingArticle);
     }
 
     // DELETE: api/education/1
@@ -375,22 +346,14 @@ Margin untuk produk olahan biasanya lebih tinggi dibanding menjual buah utuh.
     [Authorize(Roles = "admin")]
     public ActionResult<object> DeleteArticle(int id)
     {
-        lock (educationArticlesLock)
+        var result = _articles.DeleteOne(a => a.Id == id);
+
+        if (result.DeletedCount == 0)
         {
-            EducationArticle? existingArticle =
-                educationArticles.FirstOrDefault(
-                    article => article.Id == id
-                );
-
-            if (existingArticle == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Artikel dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            educationArticles.Remove(existingArticle);
+                message = $"Artikel dengan ID {id} tidak ditemukan."
+            });
         }
 
         return Ok(new

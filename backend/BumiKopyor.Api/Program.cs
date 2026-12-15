@@ -38,8 +38,10 @@ builder.Services.AddControllersWithViews();
 // HTTP Client untuk komunikasi dengan Midtrans.
 builder.Services.AddHttpClient();
 
-// Penyimpanan pesanan sementara.
-// Nanti dapat diganti dengan repository MongoDB.
+// Koneksi MongoDB (database: bumikopyor).
+builder.Services.AddSingleton<MongoDbContext>();
+
+// Penyimpanan pesanan menggunakan MongoDB.
 builder.Services.AddSingleton<PaymentOrderStore>();
 
 // Perlindungan CSRF.

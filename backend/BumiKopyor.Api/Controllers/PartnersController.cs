@@ -3,9 +3,11 @@ using System.Security.Claims;
 
 using BumiKopyor.Api.DTOs;
 using BumiKopyor.Api.Models;
+using BumiKopyor.Api.Services;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Driver;
 
 namespace BumiKopyor.Api.Controllers;
 
@@ -13,11 +15,24 @@ namespace BumiKopyor.Api.Controllers;
 [Route("api/[controller]")]
 public class PartnersController : ControllerBase
 {
-    private static readonly object partnersLock = new();
+    private readonly IMongoCollection<Partner> _partners;
 
-    // DATA SEMENTARA UNTUK PENGUJIAN.
-    // Nantinya data ini diganti dengan MongoDB.
-    private static readonly List<Partner> partners = new()
+    public PartnersController(MongoDbContext dbContext)
+    {
+        _partners = dbContext.Partners;
+        EnsureSeeded();
+    }
+
+    private void EnsureSeeded()
+    {
+        if (_partners.CountDocuments(FilterDefinition<Partner>.Empty) == 0)
+        {
+            _partners.InsertMany(SeedPartners);
+        }
+    }
+
+    // Data awal untuk seeding pertama kali ke MongoDB jika koleksi masih kosong.
+    private static readonly List<Partner> SeedPartners = new()
     {
         new Partner
         {
@@ -83,15 +98,10 @@ public class PartnersController : ControllerBase
     [Authorize(Roles = "admin")]
     public ActionResult<List<Partner>> GetAdminPartners()
     {
-        List<Partner> result;
-
-        lock (partnersLock)
-        {
-            result = partners
-                .OrderBy(p => p.Registered)
-                .Select(ClonePartner)
-                .ToList();
-        }
+        var result = _partners
+            .Find(FilterDefinition<Partner>.Empty)
+            .SortBy(p => p.Registered)
+            .ToList();
 
         return Ok(result);
     }
@@ -104,57 +114,125 @@ public class PartnersController : ControllerBase
         string id,
         [FromBody] PartnerStatusRequest request)
     {
-        Partner? updatedPartner;
-
         string? adminEmail =
             User.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? User.Identity?.Name;
 
-        lock (partnersLock)
+        var filter = Builders<Partner>.Filter.Eq(p => p.Id, id);
+        var existingPartner = _partners.Find(filter).FirstOrDefault();
+
+        if (existingPartner == null)
         {
-            Partner? existingPartner = partners.FirstOrDefault(
-                p => p.Id == id
-            );
-
-            if (existingPartner == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Mitra dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            // Hanya pengajuan yang masih menunggu yang dapat diproses.
-            if (existingPartner.Status != "Menunggu Verifikasi")
-            {
-                return Conflict(new
-                {
-                    message = "Pendaftaran mitra ini sudah diproses sebelumnya."
-                });
-            }
-
-            string status = request.Status.Trim();
-
-            if (status != "Terverifikasi" && status != "Ditolak")
-            {
-                return BadRequest(new
-                {
-                    message = "Status verifikasi tidak valid."
-                });
-            }
-
-            existingPartner.Status = status;
-
-            // Mencatat administrator yang melakukan keputusan.
-            existingPartner.ReviewedBy = adminEmail;
-
-            // Mencatat waktu keputusan.
-            existingPartner.ReviewedAt = DateTime.UtcNow;
-
-            updatedPartner = ClonePartner(existingPartner);
+                message = $"Mitra dengan ID {id} tidak ditemukan."
+            });
         }
 
-        return Ok(updatedPartner);
+        // Hanya pengajuan yang masih menunggu yang dapat diproses.
+        if (existingPartner.Status != "Menunggu Verifikasi")
+        {
+            return Conflict(new
+            {
+                message = "Pendaftaran mitra ini sudah diproses sebelumnya."
+            });
+        }
+
+        string status = request.Status.Trim();
+
+        if (status != "Terverifikasi" && status != "Ditolak")
+        {
+            return BadRequest(new
+            {
+                message = "Status verifikasi tidak valid."
+            });
+        }
+
+        existingPartner.Status = status;
+
+        // Mencatat administrator yang melakukan keputusan.
+        existingPartner.ReviewedBy = adminEmail;
+
+        // Mencatat waktu keputusan.
+        existingPartner.ReviewedAt = DateTime.UtcNow;
+
+        _partners.ReplaceOne(filter, existingPartner);
+
+        return Ok(existingPartner);
+    }
+
+    // POST: api/partners
+    // Menambahkan data mitra baru ke MongoDB.
+    [HttpPost]
+    [Authorize(Roles = "admin")]
+    public ActionResult<Partner> CreatePartner([FromBody] Partner request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Farm))
+        {
+            return BadRequest(new { message = "Nama mitra dan nama kebun wajib diisi." });
+        }
+
+        var partner = new Partner
+        {
+            Id = string.IsNullOrWhiteSpace(request.Id) ? $"partner-{Guid.NewGuid():N}"[..16] : request.Id.Trim(),
+            Name = request.Name.Trim(),
+            Farm = request.Farm.Trim(),
+            Location = request.Location?.Trim() ?? string.Empty,
+            Land = request.Land?.Trim() ?? string.Empty,
+            Trees = request.Trees?.Trim() ?? string.Empty,
+            Registered = string.IsNullOrWhiteSpace(request.Registered)
+                ? DateTime.UtcNow.ToString("dd MMM yyyy")
+                : request.Registered.Trim(),
+            Image = request.Image?.Trim() ?? string.Empty,
+            Documents = request.Documents ?? [],
+            Status = string.IsNullOrWhiteSpace(request.Status) ? "Menunggu Verifikasi" : request.Status.Trim()
+        };
+
+        _partners.InsertOne(partner);
+        return CreatedAtAction(nameof(GetAdminPartners), null, partner);
+    }
+
+    // PUT: api/partners/{id}
+    // Memperbarui data mitra di MongoDB.
+    [HttpPut("{id}")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<Partner> UpdatePartner(string id, [FromBody] Partner request)
+    {
+        var filter = Builders<Partner>.Filter.Eq(p => p.Id, id);
+        var existing = _partners.Find(filter).FirstOrDefault();
+        if (existing == null)
+        {
+            return NotFound(new { message = $"Mitra dengan ID {id} tidak ditemukan." });
+        }
+
+        existing.Name = string.IsNullOrWhiteSpace(request.Name) ? existing.Name : request.Name.Trim();
+        existing.Farm = string.IsNullOrWhiteSpace(request.Farm) ? existing.Farm : request.Farm.Trim();
+        existing.Location = request.Location?.Trim() ?? existing.Location;
+        existing.Land = request.Land?.Trim() ?? existing.Land;
+        existing.Trees = request.Trees?.Trim() ?? existing.Trees;
+        existing.Image = request.Image?.Trim() ?? existing.Image;
+        if (request.Documents != null)
+        {
+            existing.Documents = request.Documents;
+        }
+
+        _partners.ReplaceOne(filter, existing);
+        return Ok(existing);
+    }
+
+    // DELETE: api/partners/{id}
+    // Menghapus data mitra dari MongoDB.
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<object> DeletePartner(string id)
+    {
+        var result = _partners.DeleteOne(p => p.Id == id);
+        if (result.DeletedCount == 0)
+        {
+            return NotFound(new { message = $"Mitra dengan ID {id} tidak ditemukan." });
+        }
+
+        return Ok(new { message = "Mitra berhasil dihapus.", id });
     }
 
     // HELPER METHOD

@@ -1,6 +1,9 @@
 // backend/BumiKopyor.Api/models/Product.cs
+using MongoDB.Bson.Serialization.Attributes;
+
 namespace BumiKopyor.Api.Models;
 
+[BsonIgnoreExtraElements]
 public class Product
 {
     public int Id { get; set; }

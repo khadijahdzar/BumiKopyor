@@ -19,16 +19,31 @@ export default function LoginPage() {
     return <Navigate to={isAdmin ? '/admin' : '/'} replace />
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
     setLoading(true)
 
-    // Login email dan password belum dihubungkan ke backend.
-    setTimeout(() => {
-      setError('Login menggunakan email dan password belum tersedia.')
+    try {
+      const response = await fetch('http://localhost:5263/api/auth/login-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setError(data.message || 'Email atau password salah.')
+        return
+      }
+
+      window.location.href = '/'
+    } catch {
+      setError('Tidak dapat terhubung ke server. Pastikan backend berjalan.')
+    } finally {
       setLoading(false)
-    }, 400)
+    }
   }
 
   return (

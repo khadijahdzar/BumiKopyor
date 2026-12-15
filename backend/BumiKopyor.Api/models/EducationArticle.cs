@@ -1,6 +1,9 @@
 // backend/BumiKopyor.Api/models/EducationArticle.cs
+using MongoDB.Bson.Serialization.Attributes;
+
 namespace BumiKopyor.Api.Models;
 
+[BsonIgnoreExtraElements]
 public class EducationArticle
 {
     public int Id { get; set; }

@@ -15,20 +15,42 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
 
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
   if (isAuthenticated) {
     return <Navigate to={isAdmin ? '/admin' : '/'} replace />
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
+    setError('')
 
     if (password !== confirmPassword) {
       setError('Konfirmasi kata sandi belum cocok.')
       return
     }
 
-    // Pendaftaran email dan password belum dihubungkan ke backend.
-    setError('Pendaftaran belum tersedia karena layanan akun belum terhubung.')
+    setIsSubmitting(true)
+    try {
+      const response = await fetch('http://localhost:5263/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name, email, password }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setError(data.message || 'Pendaftaran gagal. Silakan coba lagi.')
+        return
+      }
+
+      window.location.href = '/'
+    } catch {
+      setError('Tidak dapat terhubung ke server. Pastikan backend berjalan.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (

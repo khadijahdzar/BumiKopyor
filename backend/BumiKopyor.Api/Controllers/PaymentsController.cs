@@ -374,12 +374,17 @@ public class PaymentsController : ControllerBase
                 });
             }
 
-            // Simpan transaksi sementara untuk keperluan pengecekan status.
+            string? userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            string? userEmail = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value?.ToLowerInvariant();
+
+            // Simpan transaksi ke MongoDB untuk keperluan pengecekan status & riwayat pesanan.
             _orderStore.Add(new PaymentOrderRecord(
                 orderId,
                 grandTotal,
                 "pending",
-                DateTimeOffset.UtcNow
+                DateTimeOffset.UtcNow,
+                UserId: userId,
+                CustomerEmail: userEmail
             ));
 
             return Ok(new
@@ -412,6 +417,28 @@ public class PaymentsController : ControllerBase
                 message = "Respons dari Midtrans tidak dapat dibaca."
             });
         }
+    }
+
+    // GET: api/payments/admin
+    // Mengambil seluruh riwayat pesanan dari MongoDB untuk admin.
+    [HttpGet("admin")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<object> GetAdminOrders()
+    {
+        return Ok(_orderStore.GetAll());
+    }
+
+    // GET: api/payments/my-orders
+    // Mengambil riwayat pesanan pengguna yang sedang login dari MongoDB.
+    [HttpGet("my-orders")]
+    [Authorize]
+    public ActionResult<object> GetMyOrders()
+    {
+        string? userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        string? email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value?.ToLowerInvariant();
+
+        var orders = _orderStore.GetByUser(userId, email);
+        return Ok(orders);
     }
 
     // GET: api/payments/{orderId}

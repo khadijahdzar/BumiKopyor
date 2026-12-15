@@ -1,6 +1,9 @@
 
+using MongoDB.Bson.Serialization.Attributes;
+
 namespace BumiKopyor.Api.Models;
 
+[BsonIgnoreExtraElements]
 public class Partner
 {
     public string Id { get; set; } = string.Empty;

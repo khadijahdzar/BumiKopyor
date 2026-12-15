@@ -1,9 +1,11 @@
 // backend/BumiKopyor.Api/Controllers/ProductsController.cs
 using BumiKopyor.Api.DTOs;
 using BumiKopyor.Api.Models;
+using BumiKopyor.Api.Services;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MongoDB.Driver;
 
 namespace BumiKopyor.Api.Controllers;
 
@@ -11,13 +13,29 @@ namespace BumiKopyor.Api.Controllers;
 [Route("api/[controller]")]
 public partial class ProductsController : ControllerBase
 {
-    private static readonly object productsLock = new();
+    private readonly IMongoCollection<Product> _products;
+    private static IMongoCollection<Product>? _staticProducts;
+
+    public ProductsController(MongoDbContext dbContext)
+    {
+        _products = dbContext.Products;
+        _staticProducts = _products;
+        EnsureSeeded();
+    }
+
+    private void EnsureSeeded()
+    {
+        if (_products.CountDocuments(FilterDefinition<Product>.Empty) == 0)
+        {
+            _products.InsertMany(SeedProducts);
+        }
+    }
 
     // ==========================================
-    // DATA PRODUK
+    // DATA PRODUK AWAL (SEED)
     // ==========================================
 
-    private static readonly List<Product> products = new()
+    private static readonly List<Product> SeedProducts = new()
     {
         // PRODUK 1
         new Product
@@ -1092,16 +1110,9 @@ public partial class ProductsController : ControllerBase
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        List<Product> productSnapshot;
-
-        // Salin data saat berada di dalam lock.
-        // Query selanjutnya dilakukan pada snapshot.
-        lock (productsLock)
-        {
-            productSnapshot = products
-                .Select(CloneProduct)
-                .ToList();
-        }
+        List<Product> productSnapshot = _products
+            .Find(FilterDefinition<Product>.Empty)
+            .ToList();
 
         IEnumerable<Product> result = productSnapshot
             .Where(p => !string.Equals(
@@ -1204,18 +1215,7 @@ public partial class ProductsController : ControllerBase
     [AllowAnonymous]
     public ActionResult<Product> GetProductById(int id)
     {
-        Product? product;
-
-        lock (productsLock)
-        {
-            Product? existingProduct = products.FirstOrDefault(
-                p => p.Id == id
-            );
-
-            product = existingProduct == null
-                ? null
-                : CloneProduct(existingProduct);
-        }
+        var product = _products.Find(p => p.Id == id).FirstOrDefault();
 
         if (product == null ||
             string.Equals(
@@ -1242,15 +1242,10 @@ public partial class ProductsController : ControllerBase
     [Authorize(Roles = "admin")]
     public ActionResult<List<Product>> GetAdminProducts()
     {
-        List<Product> result;
-
-        lock (productsLock)
-        {
-            result = products
-                .OrderBy(p => p.Id)
-                .Select(CloneProduct)
-                .ToList();
-        }
+        var result = _products
+            .Find(FilterDefinition<Product>.Empty)
+            .SortBy(p => p.Id)
+            .ToList();
 
         return Ok(result);
     }
@@ -1279,29 +1274,24 @@ public partial class ProductsController : ControllerBase
             });
         }
 
-        Product product;
+        var lastProduct = _products
+            .Find(FilterDefinition<Product>.Empty)
+            .SortByDescending(p => p.Id)
+            .FirstOrDefault();
 
-        lock (productsLock)
+        int nextId = lastProduct == null ? 1 : lastProduct.Id + 1;
+
+        var product = new Product
         {
-            int nextId = products.Count == 0
-                ? 1
-                : products.Max(p => p.Id) + 1;
+            Id = nextId,
+            Rating = 0,
+            Reviews = 0,
+            Wishlist = false
+        };
 
-            product = new Product
-            {
-                Id = nextId,
-                Rating = 0,
-                Reviews = 0,
-                Wishlist = false
-            };
+        ApplyProductRequest(product, request);
 
-            ApplyProductRequest(product, request);
-
-            products.Add(product);
-
-            // Buat salinan sebelum keluar dari lock.
-            product = CloneProduct(product);
-        }
+        _products.InsertOne(product);
 
         return CreatedAtAction(
             nameof(GetProductById),
@@ -1336,29 +1326,23 @@ public partial class ProductsController : ControllerBase
             });
         }
 
-        Product? updatedProduct;
+        var filter = Builders<Product>.Filter.Eq(p => p.Id, id);
+        var existingProduct = _products.Find(filter).FirstOrDefault();
 
-        lock (productsLock)
+        if (existingProduct == null)
         {
-            Product? existingProduct = products.FirstOrDefault(
-                p => p.Id == id
-            );
-
-            if (existingProduct == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Produk dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            // Id, Rating, Reviews, dan Wishlist tidak diubah.
-            ApplyProductRequest(existingProduct, request);
-
-            updatedProduct = CloneProduct(existingProduct);
+                message = $"Produk dengan ID {id} tidak ditemukan."
+            });
         }
 
-        return Ok(updatedProduct);
+        // Id, Rating, Reviews, dan Wishlist tidak diubah.
+        ApplyProductRequest(existingProduct, request);
+
+        _products.ReplaceOne(filter, existingProduct);
+
+        return Ok(existingProduct);
     }
 
     // PATCH: api/products/3/status
@@ -1393,28 +1377,22 @@ public partial class ProductsController : ControllerBase
             });
         }
 
-        Product? updatedProduct;
+        var filter = Builders<Product>.Filter.Eq(p => p.Id, id);
+        var existingProduct = _products.Find(filter).FirstOrDefault();
 
-        lock (productsLock)
+        if (existingProduct == null)
         {
-            Product? existingProduct = products.FirstOrDefault(
-                p => p.Id == id
-            );
-
-            if (existingProduct == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Produk dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            existingProduct.StockStatus = normalizedStatus;
-
-            updatedProduct = CloneProduct(existingProduct);
+                message = $"Produk dengan ID {id} tidak ditemukan."
+            });
         }
 
-        return Ok(updatedProduct);
+        existingProduct.StockStatus = normalizedStatus;
+
+        _products.ReplaceOne(filter, existingProduct);
+
+        return Ok(existingProduct);
     }
 
     // DELETE: api/products/3
@@ -1423,31 +1401,25 @@ public partial class ProductsController : ControllerBase
     [Authorize(Roles = "admin")]
     public ActionResult<object> DeleteProduct(int id)
     {
-        Product? updatedProduct;
+        var filter = Builders<Product>.Filter.Eq(p => p.Id, id);
+        var existingProduct = _products.Find(filter).FirstOrDefault();
 
-        lock (productsLock)
+        if (existingProduct == null)
         {
-            Product? existingProduct = products.FirstOrDefault(
-                p => p.Id == id
-            );
-
-            if (existingProduct == null)
+            return NotFound(new
             {
-                return NotFound(new
-                {
-                    message = $"Produk dengan ID {id} tidak ditemukan."
-                });
-            }
-
-            existingProduct.StockStatus = "inactive";
-
-            updatedProduct = CloneProduct(existingProduct);
+                message = $"Produk dengan ID {id} tidak ditemukan."
+            });
         }
+
+        existingProduct.StockStatus = "inactive";
+
+        _products.ReplaceOne(filter, existingProduct);
 
         return Ok(new
         {
             message = "Produk berhasil dinonaktifkan.",
-            product = updatedProduct
+            product = existingProduct
         });
     }
 

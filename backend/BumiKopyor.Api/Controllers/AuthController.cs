@@ -7,12 +7,16 @@ using System.Text;
 using System.Net.Http;
 
 using BumiKopyor.Api.DTOs;
+using BumiKopyor.Api.Models;
+using BumiKopyor.Api.Services;
 using Google.Apis.Auth;
 
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using MongoDB.Driver;
 
 namespace BumiKopyor.Api.Controllers;
 
@@ -31,13 +35,20 @@ public class AuthController : ControllerBase
 
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
+    private readonly IMongoCollection<User> _users;
+    private readonly PasswordHasher<User> _passwordHasher = new();
 
     public AuthController(
         IConfiguration configuration,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        MongoDbContext dbContext)
     {
         _configuration = configuration;
         _environment = environment;
+        _users = dbContext.Users;
+
+        var emailIndex = Builders<User>.IndexKeys.Ascending(u => u.Email);
+        _users.Indexes.CreateOne(new CreateIndexModel<User>(emailIndex, new CreateIndexOptions { Unique = true }));
     }
 
     // GET: api/auth/csrf
@@ -351,6 +362,251 @@ public class AuthController : ControllerBase
 
             message = "Login Google berhasil."
         });
+    }
+
+    // POST: api/auth/register
+    // Mendaftarkan akun pengguna baru dan menyimpannya ke MongoDB.
+    [HttpPost("register")]
+    [AllowAnonymous]
+    public ActionResult<object> Register([FromBody] UserRegisterRequest request)
+    {
+        string email = request.Email.Trim().ToLowerInvariant();
+        string name = request.Name.Trim();
+
+        var existingUser = _users.Find(u => u.Email == email).FirstOrDefault();
+        if (existingUser != null)
+        {
+            return Conflict(new
+            {
+                message = "Email sudah terdaftar."
+            });
+        }
+
+        var user = new User
+        {
+            Name = name,
+            Email = email,
+            Role = "user",
+            CreatedAt = DateTime.UtcNow
+        };
+        user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
+
+        _users.InsertOne(user);
+
+        IssueUserSessionCookie(user);
+
+        return Ok(new
+        {
+            user = new
+            {
+                id = user.Id,
+                name = user.Name,
+                email = user.Email,
+                role = user.Role
+            },
+            message = "Pendaftaran berhasil."
+        });
+    }
+
+    // POST: api/auth/login-user
+    // Login pengguna biasa menggunakan email dan password dari MongoDB.
+    [HttpPost("login-user")]
+    [AllowAnonymous]
+    public ActionResult<object> LoginUser([FromBody] UserLoginRequest request)
+    {
+        string email = request.Email.Trim().ToLowerInvariant();
+        var user = _users.Find(u => u.Email == email).FirstOrDefault();
+
+        if (user == null ||
+            _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        {
+            return Unauthorized(new
+            {
+                message = "Email atau password salah."
+            });
+        }
+
+        IssueUserSessionCookie(user);
+
+        return Ok(new
+        {
+            user = new
+            {
+                id = user.Id,
+                name = user.Name,
+                email = user.Email,
+                role = user.Role
+            },
+            message = "Login berhasil."
+        });
+    }
+
+    private void IssueUserSessionCookie(User user)
+    {
+        string jwtKey = _configuration["Jwt:Key"]!;
+        string jwtIssuer = _configuration["Jwt:Issuer"]!;
+        string jwtAudience = _configuration["Jwt:Audience"]!;
+
+        var expiresAt = DateTimeOffset.UtcNow.Add(TokenLifetime);
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id),
+            new Claim(JwtRegisteredClaimNames.Email, user.Email),
+            new Claim(ClaimTypes.NameIdentifier, user.Id),
+            new Claim(ClaimTypes.Name, user.Name),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(ClaimTypes.Role, user.Role)
+        };
+
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
+        var signingCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: jwtIssuer,
+            audience: jwtAudience,
+            claims: claims,
+            notBefore: DateTime.UtcNow,
+            expires: expiresAt.UtcDateTime,
+            signingCredentials: signingCredentials
+        );
+
+        string accessToken = new JwtSecurityTokenHandler().WriteToken(token);
+
+        Response.Cookies.Delete(AccessTokenCookieName, CreateCookieDeletionOptions());
+        Response.Cookies.Append(UserAccessTokenCookieName, accessToken, CreateCookieOptions(expiresAt));
+    }
+
+    // GET: api/auth/profile
+    // Mengambil profil lengkap pengguna (informasi pribadi & alamat pengiriman) dari MongoDB.
+    [HttpGet("profile")]
+    [Authorize]
+    public ActionResult<object> GetProfile()
+    {
+        string? email = User.FindFirst(ClaimTypes.Email)?.Value;
+        string? userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        var user = !string.IsNullOrWhiteSpace(email)
+            ? _users.Find(u => u.Email == email.ToLowerInvariant()).FirstOrDefault()
+            : null;
+
+        if (user == null)
+        {
+            return Ok(new
+            {
+                id = userId ?? string.Empty,
+                name = User.Identity?.Name ?? string.Empty,
+                email = email ?? string.Empty,
+                phone = string.Empty,
+                city = string.Empty,
+                bio = string.Empty,
+                avatarUrl = string.Empty,
+                addresses = new List<UserAddress>()
+            });
+        }
+
+        return Ok(new
+        {
+            id = user.Id,
+            name = user.Name,
+            email = user.Email,
+            phone = user.Phone,
+            city = user.City,
+            bio = user.Bio,
+            avatarUrl = user.AvatarUrl,
+            addresses = user.Addresses
+        });
+    }
+
+    // PUT: api/auth/profile
+    // Menyimpan perubahan profil pribadi dan alamat pengiriman ke MongoDB.
+    [HttpPut("profile")]
+    [Authorize]
+    public ActionResult<object> UpdateProfile([FromBody] UserProfileUpdateRequest request)
+    {
+        string? email = User.FindFirst(ClaimTypes.Email)?.Value?.ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized(new { message = "Sesi pengguna tidak valid." });
+        }
+
+        var filter = Builders<User>.Filter.Eq(u => u.Email, email);
+        var user = _users.Find(filter).FirstOrDefault();
+
+        if (user == null)
+        {
+            user = new User
+            {
+                Email = email,
+                Name = string.IsNullOrWhiteSpace(request.Name) ? (User.Identity?.Name ?? email) : request.Name.Trim(),
+                Role = "user",
+                CreatedAt = DateTime.UtcNow
+            };
+            _users.InsertOne(user);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Name))
+        {
+            user.Name = request.Name.Trim();
+        }
+        user.Phone = request.Phone?.Trim() ?? string.Empty;
+        user.City = request.City?.Trim() ?? string.Empty;
+        user.Bio = request.Bio?.Trim() ?? string.Empty;
+        user.AvatarUrl = request.AvatarUrl ?? string.Empty;
+        if (request.Addresses != null)
+        {
+            user.Addresses = request.Addresses;
+        }
+
+        _users.ReplaceOne(filter, user);
+
+        return Ok(new
+        {
+            id = user.Id,
+            name = user.Name,
+            email = user.Email,
+            phone = user.Phone,
+            city = user.City,
+            bio = user.Bio,
+            avatarUrl = user.AvatarUrl,
+            addresses = user.Addresses,
+            message = "Profil berhasil disimpan ke database."
+        });
+    }
+
+    // PUT: api/auth/password
+    // Mengubah kata sandi akun pengguna di MongoDB.
+    [HttpPut("password")]
+    [Authorize]
+    public ActionResult<object> ChangePassword([FromBody] ChangePasswordRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
+        {
+            return BadRequest(new { message = "Kata sandi baru minimal 6 karakter." });
+        }
+
+        string? email = User.FindFirst(ClaimTypes.Email)?.Value?.ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized(new { message = "Sesi pengguna tidak valid." });
+        }
+
+        var filter = Builders<User>.Filter.Eq(u => u.Email, email);
+        var user = _users.Find(filter).FirstOrDefault();
+        if (user == null)
+        {
+            return NotFound(new { message = "Akun pengguna tidak ditemukan." });
+        }
+
+        if (!string.IsNullOrEmpty(user.PasswordHash) &&
+            _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
+        {
+            return BadRequest(new { message = "Kata sandi saat ini salah." });
+        }
+
+        user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
+        _users.ReplaceOne(filter, user);
+
+        return Ok(new { message = "Kata sandi berhasil diperbarui." });
     }
 
     // GET: api/auth/me
