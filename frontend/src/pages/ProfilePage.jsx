@@ -1,4 +1,3 @@
-// frontend/src/pages/ProfilePage.jsx
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -117,60 +116,14 @@ export default function ProfilePage() {
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' })
   const [showPasswords, setShowPasswords] = useState(false)
 
-  const [orders, setOrders] = useState([])
-
-  useEffect(() => {
-    let active = true
-    const loadData = async () => {
-      try {
-        const [profileRes, ordersRes] = await Promise.all([
-          fetch('http://localhost:5263/api/auth/profile', { credentials: 'include' }),
-          fetch('http://localhost:5263/api/payments/my-orders', { credentials: 'include' }),
-        ])
-        if (active && profileRes.ok) {
-          const data = await profileRes.json()
-          setProfile((prev) => ({
-            ...prev,
-            name: data.name || prev.name,
-            email: data.email || prev.email,
-            phone: data.phone || prev.phone,
-            city: data.city || prev.city,
-            bio: data.bio || prev.bio,
-            photoUrl: data.avatarUrl || prev.photoUrl,
-          }))
-          if (Array.isArray(data.addresses) && data.addresses.length > 0) {
-            setAddresses(data.addresses.map((a) => ({
-              id: a.id,
-              label: a.label,
-              receiverName: a.recipient,
-              phone: a.phone,
-              street: a.street,
-              city: a.city,
-              postalCode: a.postalCode,
-              isPrimary: a.isDefault,
-            })))
-          }
-        }
-        if (active && ordersRes.ok) {
-          const orderData = await ordersRes.json()
-          if (Array.isArray(orderData) && orderData.length > 0) {
-            setOrders(orderData.map((o) => ({
-              id: o.orderId,
-              date: new Date(o.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
-              status: o.status === 'settlement' || o.status === 'capture' ? 'delivered' : o.status === 'pending' ? 'processing' : 'cancelled',
-              total: o.amount,
-              items: [{ name: `Pesanan ${o.orderId}`, qty: 1, price: o.amount }],
-              paymentMethod: o.paymentType || 'Midtrans',
-            })))
-          }
-        }
-      } catch {
-        // Abaikan jika belum login atau server tidak aktif
-      }
-    }
-    loadData()
-    return () => { active = false }
-  }, [])
+  // BACKEND TODO:
+  // Retrieve authenticated user profile from the user API.
+  // Update user profile information in the database.
+  // Upload and store user profile images.
+  // Retrieve user's saved shipping addresses.
+  // Create, update, and delete shipping addresses.
+  // Retrieve authenticated user's order history.
+  // Connect password changes to the secure authentication API.
 
   useEffect(() => {
     if (draft.photoUrl.startsWith('blob:')) {
@@ -178,7 +131,7 @@ export default function ProfilePage() {
     }
   }, [draft.photoUrl])
 
-  const filteredOrders = orders.filter((order) => orderFilter === 'all' || order.status === orderFilter)
+  const filteredOrders = SAMPLE_ORDERS.filter((order) => orderFilter === 'all' || order.status === orderFilter)
 
   const updateDraft = (event) => {
     const { name, value } = event.target
@@ -214,34 +167,6 @@ export default function ProfilePage() {
     setNotice('')
   }
 
-  const persistProfileToServer = async (nextProfile, nextAddresses) => {
-    const response = await fetch('http://localhost:5263/api/auth/profile', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        name: nextProfile.name,
-        phone: nextProfile.phone,
-        city: nextProfile.city || '',
-        bio: nextProfile.bio || '',
-        avatarUrl: nextProfile.photoUrl?.startsWith('blob:') ? '' : (nextProfile.photoUrl || ''),
-        addresses: nextAddresses.map((a) => ({
-          id: a.id,
-          label: a.label || '',
-          recipient: a.receiverName || '',
-          phone: a.phone || '',
-          street: a.street || '',
-          city: a.city || '',
-          postalCode: a.postalCode || '',
-          isDefault: Boolean(a.isPrimary),
-        })),
-      }),
-    })
-    if (!response.ok) {
-      throw new Error('Gagal menyimpan ke server.')
-    }
-  }
-
   const handleProfileSave = async (event) => {
     event.preventDefault()
     if (!/^[+0-9()\s-]{8,20}$/.test(draft.phone)) {
@@ -250,16 +175,11 @@ export default function ProfilePage() {
     }
     setSaving(true)
     setNotice('')
-    try {
-      await persistProfileToServer(draft, addresses)
-      setProfile(draft)
-      setEditing(false)
-      setNotice('Profil berhasil disimpan ke database.')
-    } catch {
-      setNotice('Gagal menyimpan profil ke server.')
-    } finally {
-      setSaving(false)
-    }
+    await new Promise((resolve) => window.setTimeout(resolve, 450))
+    setProfile(draft)
+    setEditing(false)
+    setSaving(false)
+    setNotice('Perubahan tersimpan di pratinjau ini saja. Profil belum terhubung ke server.')
   }
 
   const openNewAddress = () => {
@@ -272,79 +192,47 @@ export default function ProfilePage() {
     setAddressDraft({ ...address })
   }
 
-  const handleAddressSubmit = async (event) => {
+  const handleAddressSubmit = (event) => {
     event.preventDefault()
-    const nextAddresses = editingAddressId
-      ? addresses.map((address) => (address.id === editingAddressId ? { ...addressDraft, id: editingAddressId } : address))
-      : [...addresses, { ...addressDraft, id: `address-${Date.now()}`, isPrimary: addresses.length === 0 }]
-
-    setAddresses(nextAddresses)
+    if (editingAddressId) {
+      setAddresses((current) => current.map((address) => (
+        address.id === editingAddressId ? { ...addressDraft, id: editingAddressId } : address
+      )))
+    } else {
+      const newAddress = { ...addressDraft, id: `address-${Date.now()}`, isPrimary: addresses.length === 0 }
+      setAddresses((current) => [...current, newAddress])
+    }
     setAddressDraft(null)
-    try {
-      await persistProfileToServer(profile, nextAddresses)
-      setNotice('Alamat pengiriman berhasil disimpan ke database.')
-    } catch {
-      setNotice('Gagal menyimpan alamat ke server.')
-    }
+    setNotice('Alamat diperbarui pada pratinjau ini saja; belum tersimpan ke server.')
   }
 
-  const makePrimary = async (id) => {
-    const nextAddresses = addresses.map((address) => ({ ...address, isPrimary: address.id === id }))
-    setAddresses(nextAddresses)
-    try {
-      await persistProfileToServer(profile, nextAddresses)
-      setNotice('Alamat utama berhasil diperbarui di database.')
-    } catch {
-      setNotice('Gagal memperbarui alamat utama ke server.')
-    }
+  const makePrimary = (id) => {
+    setAddresses((current) => current.map((address) => ({ ...address, isPrimary: address.id === id })))
+    setNotice('Alamat utama diperbarui pada pratinjau ini saja.')
   }
 
-  const removeAddress = async (address) => {
+  const removeAddress = (address) => {
     if (!window.confirm(`Hapus alamat untuk ${address.receiverName}?`)) return
-    const remaining = addresses.filter((item) => item.id !== address.id)
-    const nextAddresses = (!address.isPrimary || remaining.length === 0)
-      ? remaining
-      : remaining.map((item, index) => ({ ...item, isPrimary: index === 0 }))
-
-    setAddresses(nextAddresses)
-    try {
-      await persistProfileToServer(profile, nextAddresses)
-      setNotice('Alamat berhasil dihapus dari database.')
-    } catch {
-      setNotice('Gagal menghapus alamat di server.')
-    }
+    setAddresses((current) => {
+      const remaining = current.filter((item) => item.id !== address.id)
+      if (!address.isPrimary || remaining.length === 0) return remaining
+      return remaining.map((item, index) => ({ ...item, isPrimary: index === 0 }))
+    })
+    setNotice('Alamat dihapus dari pratinjau ini.')
   }
 
-  const handlePasswordSubmit = async (event) => {
+  const handlePasswordSubmit = (event) => {
     event.preventDefault()
-    if (passwords.next.length < 6) {
-      setNotice('Kata sandi baru harus terdiri dari minimal 6 karakter.')
+    if (passwords.next.length < 8) {
+      setNotice('Kata sandi baru harus terdiri dari minimal 8 karakter.')
       return
     }
     if (passwords.next !== passwords.confirm) {
       setNotice('Konfirmasi kata sandi baru belum cocok.')
       return
     }
-    try {
-      const response = await fetch('http://localhost:5263/api/auth/password', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          currentPassword: passwords.current,
-          newPassword: passwords.next,
-        }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        setNotice(data.message || 'Gagal mengubah kata sandi.')
-        return
-      }
-      setNotice('Kata sandi berhasil diperbarui di database.')
-      setPasswords({ current: '', next: '', confirm: '' })
-    } catch {
-      setNotice('Tidak dapat terhubung ke server.')
-    }
+    setNotice('Validasi berhasil, tetapi kata sandi belum diubah karena layanan akun belum terhubung.')
+    setPasswords({ current: '', next: '', confirm: '' })
   }
 
   const handleLogout = () => {

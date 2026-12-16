@@ -1,4 +1,3 @@
-// frontend/src/components/AdminPageHeading.jsx
 export default function AdminPageHeading({ eyebrow, title, description, action }) {
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

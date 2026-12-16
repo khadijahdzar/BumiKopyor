@@ -1,4 +1,3 @@
-// frontend/src/data/products.js
 // BACKEND TODO:
 // Fetch product details, live prices, inventory, ratings, seller data, and media from the catalog API; add server-side pagination and filtering.
 export const products = [

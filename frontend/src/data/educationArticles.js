@@ -1,4 +1,3 @@
-// frontend/src/data/educationArticles.js
 // BACKEND TODO:
 // Load published articles and their read counts from the CMS; validate and sanitize authored content on the server.
 export const educationArticles = [

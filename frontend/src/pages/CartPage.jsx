@@ -1,4 +1,3 @@
-// frontend/src/pages/CartPage.jsx
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import {

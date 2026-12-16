@@ -1,4 +1,3 @@
-// frontend/src/pages/KebunPage.jsx
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import {
@@ -11,16 +10,52 @@ import {
   Trees,
   Filter,
   ChevronRight,
-  Layers,
   Minus,
   Plus,
   Navigation,
 } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
 
-const PATI_MAP_BOUNDS = '110.8032379,-7.0036692,111.2708893,-6.4105008'
-const PATI_MAP_URL = `https://www.openstreetmap.org/export/embed.html?bbox=${PATI_MAP_BOUNDS}&layer=mapnik`
-const PATI_MAP_LINK = `https://www.openstreetmap.org/?bbox=${PATI_MAP_BOUNDS}`
+const DEFAULT_MAP_CENTER = { latitude: -6.5110016, longitude: 111.0320124 }
+const INITIAL_MAP_ZOOM = 15
+
+function getMapUrl(farm, zoom) {
+  const center = farm || DEFAULT_MAP_CENTER
+  const zoomScale = 2 ** (13 - zoom)
+  const longitudeOffset = 0.16 * zoomScale
+  const latitudeOffset = 0.12 * zoomScale
+  const bounds = [
+    center.longitude - longitudeOffset,
+    center.latitude - latitudeOffset,
+    center.longitude + longitudeOffset,
+    center.latitude + latitudeOffset,
+  ].join(',')
+  const marker = farm ? `&marker=${farm.latitude},${farm.longitude}` : ''
+
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bounds}&layer=mapnik${marker}`
+}
+
+function getGoogleMapsUrl(farm) {
+  return `https://www.google.com/maps?cid=${farm.googleMapsCid}`
+}
+
+function getFlyOffset(from, to, zoom) {
+  if (!from || !to || from.id === to.id) return { x: 0, y: 0 }
+
+  const worldScale = (256 * 2 ** zoom) / 360
+  const latitudeToMercatorY = (latitude) => {
+    const radians = (latitude * Math.PI) / 180
+    return (1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2
+  }
+  const worldHeight = 256 * 2 ** zoom
+  const x = (from.longitude - to.longitude) * worldScale
+  const y = (latitudeToMercatorY(from.latitude) - latitudeToMercatorY(to.latitude)) * worldHeight
+
+  return {
+    x: Math.max(-64, Math.min(64, x)),
+    y: Math.max(-64, Math.min(64, y)),
+  }
+}
 
 // BACKEND TODO:
 // Fetch verified farm profiles and contact data; store owner-consented coordinates and only render precise markers for verified locations.
@@ -32,7 +67,10 @@ const FARMS = [
     rating: 4.9,
     reviews: 128,
     location: 'Dukuhseti, Pati',
-    address: 'Jl. Raya Dukuhseti KM 3, Pati',
+    address: 'Jl. Tayu - Puncel, RT.06/RW.01, Krajan Kinanti, Kenanti, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
+    latitude: -6.4909877,
+    longitude: 111.0415096,
+    googleMapsCid: '4900132187813058367',
     phone: '+62 821-3400-8512',
     focus: 'Kelapa kopyor segar Grade A & daging kopyor',
     trees: 520,
@@ -41,59 +79,122 @@ const FARMS = [
   },
   {
     id: 2,
-    name: 'Sentra Bibit Kelapa Kopyor Genjah Beringin Dewantara',
+    name: 'Kampoeng Kopyor Pati',
     verified: true,
     rating: 5.0,
     reviews: 64,
-    location: 'Margoyoso, Pati',
-    address: 'Dusun Beringin, Margoyoso',
+    location: 'Sendangrejo, Tayu, Pati',
+    address: 'Jl. Raya Tayu Pati Bondol 02/01, Sendangrejo, Tayu, Ketapang, Sendangrejo, Pati, Kabupaten Pati, Jawa Tengah 59155',
+    latitude: -6.5608056,
+    longitude: 111.0366816,
+    googleMapsCid: '15715356415501466805',
     phone: '+62 812-3456-7890',
-    focus: 'Bibit kopyor genjah & pendampingan kebun',
+    focus: 'Sentra produksi dan agrowisata kopyor',
     trees: 380,
     tags: 'Bibit & Perbibitan',
     filter: 'Bibit & Perbibitan',
   },
   {
     id: 3,
-    name: 'Bibit Kopyor Greenhouse Nusantara',
+    name: 'Kebun Kelapa Kopyor Agro Potensi',
     verified: true,
     rating: 4.8,
     reviews: 41,
-    location: 'Tayu, Pati',
-    address: 'Kawasan Greenhouse Tayu',
+    location: 'Ngagel, Dukuhseti, Pati',
+    address: 'G25Q+F3F, Jl. Poh Gading, Cepoko, Ngagel, Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
+    latitude: -6.491304,
+    longitude: 111.0376679,
+    googleMapsCid: '11467838115376911511',
     phone: '+62 813-2211-4455',
-    focus: 'Greenhouse & pembibitan modern',
+    focus: 'Budidaya kelapa kopyor',
     trees: 210,
     tags: ['Wisata Edukasi'],
     filter: 'Wisata Edukasi',
   },
   {
     id: 4,
-    name: 'Kampung Kopyor Pati',
+    name: 'Kebun kopyor mbah nyumi',
     verified: true,
     rating: 4.7,
     reviews: 89,
-    location: 'Gembong, Pati',
-    address: 'Desa Gembong RT 02',
+    location: 'Ngagel, Dukuhseti, Pati',
+    address: 'G25P+GH7, Jl. Poh Gading, Cepoko, Ngagel, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
+    latitude: -6.4912065,
+    longitude: 111.0364352,
+    googleMapsCid: '2696842254388922885',
     phone: '+62 857-1111-2233',
-    focus: 'Klaster petani & agrowisata kopyor',
+    focus: 'Kebun kelapa kopyor',
     trees: 740,
     tags: ['Sentra Produksi', 'Wisata Edukasi'],
     filter: 'Sentra Produksi',
   },
   {
     id: 5,
-    name: 'Kebun Kelapa Kopyor Agro Potensi',
+    name: 'Centra kelapa kopyor',
     verified: true,
     rating: 4.6,
     reviews: 33,
-    location: 'Cluwak, Pati',
-    address: 'Jl. Raya Cluwak–Pati',
+    location: 'Sambiroto, Tayu, Pati',
+    address: 'F373+CFG, Unnamed Road, Belah Lor, Sambiroto, Kec. Tayu, Kabupaten Pati, Jawa Tengah 59155',
+    latitude: -6.5364345,
+    longitude: 111.0536999,
+    googleMapsCid: '10040126259222200511',
     phone: '+62 822-9988-7766',
     focus: 'Kopyor potong langsung & olahan lokal',
     trees: 290,
     tags: ['Kopyor Potong Langsung'],
     filter: 'Kopyor Potong Langsung',
+  },
+  {
+    id: 6,
+    name: 'Omah Kopyor Ngagel',
+    verified: true,
+    rating: 4.8,
+    reviews: 41,
+    location: 'Ngagel, Dukuhseti, Pati',
+    address: 'Jl. Poh Gading, RT.04/RW.02, Cepoko, Ngagel, Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
+    latitude: -6.4912448,
+    longitude: 111.0376184,
+    googleMapsCid: '10765849709780814573',
+    phone: '+62 813-2211-4455',
+    focus: 'Budidaya kelapa kopyor',
+    trees: 210,
+    tags: ['Sentra Produksi'],
+    filter: 'Sentra Produksi',
+  },
+  {
+    id: 7,
+    name: 'Kelapa Kopyor Dukuhseti',
+    verified: true,
+    rating: 4.7,
+    reviews: 33,
+    location: 'Ngagel, Dukuhseti, Pati',
+    address: 'Jl. Ngagel No.006/004, Cepoko, Ngagel, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
+    latitude: -6.490773,
+    longitude: 111.0340695,
+    googleMapsCid: '8144184825697810907',
+    phone: '+62 822-9988-7766',
+    focus: 'Budidaya dan penjualan kelapa kopyor',
+    trees: 290,
+    tags: ['Kopyor Potong Langsung'],
+    filter: 'Kopyor Potong Langsung',
+  },
+  {
+    id: 8,
+    name: 'Bibit Kopyor Greenhouse Nusantara',
+    verified: true,
+    rating: 4.6,
+    reviews: 33,
+    location: 'Alasdowo, Dukuhseti, Pati',
+    address: 'Sekrangkong RT 02, RW.03, Dukuh Seti, Alasdowo, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
+    latitude: -6.4712033,
+    longitude: 111.0370704,
+    googleMapsCid: '652023507892776185',
+    phone: '+62 813-2211-4455',
+    focus: 'Pembibitan kelapa kopyor',
+    trees: 210,
+    tags: ['Bibit & Perbibitan'],
+    filter: 'Bibit & Perbibitan',
   },
 ]
 
@@ -105,17 +206,12 @@ const FILTERS = [
   'Kopyor Potong Langsung',
 ]
 
-const MAP_MARKERS = [
-  { id: 'production', x: '30%', y: '63%', color: '#b85b19', label: 'Sentra produksi' },
-  { id: 'nursery', x: '69%', y: '43%', color: '#14452B', label: 'Pembibitan' },
-  { id: 'education', x: '48%', y: '77%', color: '#9b6b56', label: 'Wisata edukasi' },
-]
-
 export default function KebunPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Semua Kebun')
   const [selectedId, setSelectedId] = useState(1)
-  const [mapZoom, setMapZoom] = useState(1)
+  const [mapZoom, setMapZoom] = useState(INITIAL_MAP_ZOOM)
+  const [mapAnimation, setMapAnimation] = useState({ x: 0, y: 0, scale: 1 })
 
   const filtered = useMemo(() => {
     let list = [...FARMS]
@@ -135,6 +231,20 @@ export default function KebunPage() {
   }, [query, filter])
 
   const selected = filtered.find((farm) => farm.id === selectedId) || filtered[0] || null
+  const selectedMapLink = selected
+    ? getGoogleMapsUrl(selected)
+    : 'https://www.google.com/maps/search/Kebun+Kopyor+Pati'
+
+  const selectFarm = (farm) => {
+    const offset = getFlyOffset(selected, farm, mapZoom)
+    setMapAnimation({ ...offset, scale: 1.06 })
+    setSelectedId(farm.id)
+  }
+
+  const changeMapZoom = (change) => {
+    setMapAnimation({ x: 0, y: 0, scale: change > 0 ? 0.94 : 1.06 })
+    setMapZoom((current) => Math.max(13, Math.min(17, current + change)))
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-5 md:px-8 md:pt-8">
@@ -215,7 +325,7 @@ export default function KebunPage() {
                 >
                   <button
                     type="button"
-                    onClick={() => setSelectedId(farm.id)}
+                    onClick={() => selectFarm(farm)}
                     className={`flex min-h-[96px] w-full items-center gap-3 px-3 py-2.5 text-left transition sm:px-4 ${
                       active ? 'bg-[#f5f0ee]/80' : 'hover:bg-[#F7F9F6]'
                     }`}
@@ -275,59 +385,41 @@ export default function KebunPage() {
 
         {/* Map panel */}
         <div className="relative h-[360px] w-full overflow-hidden rounded-3xl border border-gray-100 bg-[#e8efe9] shadow-sm sm:h-[440px] lg:h-full">
-          <div className="absolute inset-0 overflow-hidden bg-[#e7f0e9]">
-            <div className="absolute inset-0 transition-transform duration-300" style={{ transform: `scale(${mapZoom})` }}>
+          <motion.div
+            key={`${selected?.id || 'none'}-${mapZoom}`}
+            initial={{ opacity: 0.88, ...mapAnimation }}
+            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.22, 0.61, 0.36, 1] }}
+            className="absolute inset-0 overflow-hidden bg-[#e7f0e9]"
+          >
+            <div className="absolute inset-0">
               <iframe
-                title="Peta wilayah Kabupaten Pati dari OpenStreetMap"
-                src={PATI_MAP_URL}
+                title="Peta kebun kopyor dari OpenStreetMap"
+                src={getMapUrl(selected, mapZoom)}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
                 className="h-full w-full border-0"
               />
             </div>
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#e3efe7]/45" />
-            {MAP_MARKERS.map((marker) => (
-              <span
-                key={marker.id}
-                aria-hidden="true"
-                title={`${marker.label} (ilustrasi)`}
-                className="pointer-events-none absolute z-10 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-white shadow-md"
-                style={{ left: marker.x, top: marker.y, backgroundColor: marker.color }}
-              >
-                <MapPin className="h-3.5 w-3.5" />
-              </span>
-            ))}
-          </div>
+          </motion.div>
 
           <div className="absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2 sm:inset-x-4 sm:top-4">
             <span className="rounded-full border border-white/80 bg-white/90 px-3 py-2 text-[10px] font-bold text-[#14452B] shadow-sm backdrop-blur">
               Peta Kebun Pati
             </span>
-            <div className="flex items-center gap-1 rounded-full border border-white/80 bg-white/90 p-1 shadow-sm backdrop-blur">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#14452B] px-2.5 py-1.5 text-[9px] font-bold text-white">
-                <Layers className="h-3 w-3" /> Peta
-              </span>
-              <button
-                type="button"
-                disabled
-                title="Citra satelit belum tersedia"
-                className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-[9px] font-semibold text-gray-400"
-              >
-                Satelit
-              </button>
-            </div>
           </div>
 
           <div className="absolute right-3 top-14 z-20 flex flex-col overflow-hidden rounded-xl border border-white/80 bg-white/95 shadow-sm sm:right-4 sm:top-[4.5rem]">
-            <button type="button" onClick={() => setMapZoom((current) => Math.min(1.5, current + 0.1))} aria-label="Perbesar peta" className="flex h-9 w-9 items-center justify-center text-gray-600 transition hover:bg-[#F3F7F4] hover:text-[#14452B]">
+            <button type="button" onClick={() => changeMapZoom(1)} disabled={mapZoom >= 17} aria-label="Perbesar peta" className="flex h-9 w-9 items-center justify-center text-gray-600 transition hover:bg-[#F3F7F4] hover:text-[#14452B] disabled:cursor-not-allowed disabled:opacity-40">
               <Plus className="h-4 w-4" />
             </button>
             <span className="h-px bg-gray-100" />
-            <button type="button" onClick={() => setMapZoom((current) => Math.max(1, current - 0.1))} aria-label="Perkecil peta" className="flex h-9 w-9 items-center justify-center text-gray-600 transition hover:bg-[#F3F7F4] hover:text-[#14452B]">
+            <button type="button" onClick={() => changeMapZoom(-1)} disabled={mapZoom <= 13} aria-label="Perkecil peta" className="flex h-9 w-9 items-center justify-center text-gray-600 transition hover:bg-[#F3F7F4] hover:text-[#14452B] disabled:cursor-not-allowed disabled:opacity-40">
               <Minus className="h-4 w-4" />
             </button>
             <span className="h-px bg-gray-100" />
-            <a href={PATI_MAP_LINK} target="_blank" rel="noreferrer" aria-label="Buka peta OpenStreetMap" className="flex h-9 w-9 items-center justify-center text-gray-600 transition hover:bg-[#F3F7F4] hover:text-[#14452B]">
+            <a href={selectedMapLink} target="_blank" rel="noreferrer" aria-label="Buka lokasi di Google Maps" className="flex h-9 w-9 items-center justify-center text-gray-600 transition hover:bg-[#F3F7F4] hover:text-[#14452B]">
               <Navigation className="h-4 w-4" />
             </a>
           </div>
@@ -349,12 +441,12 @@ export default function KebunPage() {
               </div>
               <div className="mt-2.5 flex gap-2">
                 <a
-                  href={PATI_MAP_LINK}
+                  href={getGoogleMapsUrl(selected)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-[#14452B] px-2 text-[9px] font-semibold text-white transition hover:bg-[#113B24]"
                 >
-                  <ExternalLink className="h-3 w-3" /> Lihat Peta Area
+                  <ExternalLink className="h-3 w-3" /> Lihat Lokasi
                 </a>
                 <a
                   href={`https://wa.me/${selected.phone.replace(/\D/g, '')}`}
@@ -371,20 +463,10 @@ export default function KebunPage() {
               Tidak ada kebun yang cocok dengan pencarian.
             </div>
           )}
-
-          <div className="absolute inset-x-3 bottom-10 z-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-white/80 bg-white/90 px-3 py-2 text-[8px] font-medium text-gray-600 shadow-sm backdrop-blur sm:inset-x-4 sm:bottom-10 sm:gap-x-4 sm:text-[9px]">
-            {MAP_MARKERS.map((marker) => (
-              <span key={marker.id} className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: marker.color }} />
-                {marker.label}
-              </span>
-            ))}
-            <span className="text-gray-400">· titik ilustrasi</span>
-          </div>
         </div>
       </div>
       <p className="mt-3 text-[10px] leading-relaxed text-gray-500">
-        Peta dasar dari OpenStreetMap. Penanda hanya ilustrasi sebaran; koordinat kebun yang akurat belum tersedia.
+        Peta dasar dari OpenStreetMap. Pin mengikuti kebun yang dipilih.
       </p>
 
       {/* CTA */}

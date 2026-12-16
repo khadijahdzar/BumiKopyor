@@ -1,15 +1,10 @@
-// frontend/src/pages/CheckoutPage.jsx
-
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { BadgeCheck, MapPin, Snowflake, ShieldCheck } from 'lucide-react'
 import PaymentMethodSelector from '../components/PaymentMethodSelector'
 import { useCart } from '../context/CartContext'
 import formatCurrency from '../utils/formatCurrency'
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5263'
 
 const SHIPPING = [
   {
@@ -65,7 +60,6 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700">
         Nomor telepon
         <input
@@ -77,7 +71,6 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700 sm:col-span-2">
         Alamat lengkap
         <textarea
@@ -89,7 +82,6 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700">
         Kecamatan
         <input
@@ -100,7 +92,6 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700">
         Kabupaten
         <input
@@ -111,7 +102,6 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700">
         Provinsi
         <input
@@ -122,7 +112,6 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700">
         Kode pos
         <input
@@ -134,10 +123,8 @@ function AddressFields({ value, onChange }) {
           className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
         />
       </label>
-
       <label className="text-xs font-medium text-gray-700 sm:col-span-2">
-        Catatan pengiriman{' '}
-        <span className="font-normal text-gray-400">(opsional)</span>
+        Catatan pengiriman <span className="font-normal text-gray-400">(opsional)</span>
         <textarea
           name="note"
           rows="2"
@@ -153,7 +140,6 @@ function AddressFields({ value, onChange }) {
 export default function CheckoutPage() {
   const { items, cartCount, cartTotal } = useCart()
   const navigate = useNavigate()
-
   const [shippingId, setShippingId] = useState('cold')
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('va')
   const [selectedBank, setSelectedBank] = useState('bca')
@@ -167,83 +153,18 @@ export default function CheckoutPage() {
   const [addressNotice, setAddressNotice] = useState('')
   const isProcessing = paymentStatus === 'processing'
 
-  // Memuat Snap.js dari Midtrans.
-  useEffect(() => {
-    const clientKey = import.meta.env.VITE_MIDTRANS_CLIENT_KEY
-
-    if (!clientKey) {
-      return
-    }
-
-    if (window.snap) {
-      return
-    }
-
-    const isProduction =
-      import.meta.env.VITE_MIDTRANS_IS_PRODUCTION === 'true'
-
-    let script = document.querySelector(
-      'script[data-midtrans-snap="true"]',
-    )
-
-    const handleLoad = () => {
-      // Snap tersedia setelah script berhasil dimuat.
-    }
-
-    const handleError = () => {
-      console.error('Gagal memuat Midtrans Snap.js.')
-    }
-
-    const isNewScript = !script
-
-    if (!script) {
-      script = document.createElement('script')
-      script.src = isProduction
-        ? 'https://app.midtrans.com/snap/snap.js'
-        : 'https://app.sandbox.midtrans.com/snap/snap.js'
-
-      script.setAttribute('data-client-key', clientKey)
-      script.setAttribute('data-midtrans-snap', 'true')
-      script.async = true
-    }
-
-    script.addEventListener('load', handleLoad)
-    script.addEventListener('error', handleError)
-
-    if (isNewScript) {
-      document.body.appendChild(script)
-    }
-
-    return () => {
-      script.removeEventListener('load', handleLoad)
-      script.removeEventListener('error', handleError)
-    }
-  }, [])
-
   if (items.length === 0) {
     return <Navigate to="/keranjang" replace />
   }
 
-  const shipping =
-    SHIPPING.find((option) => option.id === shippingId) || SHIPPING[0]
-
+  const shipping = SHIPPING.find((option) => option.id === shippingId) || SHIPPING[0]
   const shippingCost = shipping.price
   const serviceFee = 1500
   const grandTotal = cartTotal + shippingCost + serviceFee
-
-  const isCodBlocked =
-    selectedPaymentMethod === 'cod' &&
-    codAvailability !== 'available'
-
-  const confirmLabel =
-    selectedPaymentMethod === 'cod'
-      ? 'Buat Pesanan'
-      : 'Bayar Sekarang'
-
+  const isCodBlocked = selectedPaymentMethod === 'cod' && codAvailability !== 'available'
+  const confirmLabel = selectedPaymentMethod === 'cod' ? 'Buat Pesanan' : 'Bayar Sekarang'
   const fullAddress = `${address.street}, Kec. ${address.district}, Kab. ${address.regency}, ${address.province} ${address.postalCode}`
-
-  const addressSummary =
-    `${address.name} · ${address.phone} · ${fullAddress}`
+  const addressSummary = `${address.name} · ${address.phone} · ${fullAddress}`
 
   const selectPaymentMethod = (method) => {
     setSelectedPaymentMethod(method)
@@ -252,137 +173,33 @@ export default function CheckoutPage() {
   }
 
   const updateAddressDraft = (event) => {
-    setAddressDraft((current) => ({
-      ...current,
-      [event.target.name]: event.target.value,
-    }))
+    setAddressDraft((current) => ({ ...current, [event.target.name]: event.target.value }))
   }
 
   const saveAddressDraft = (event) => {
     event.preventDefault()
-
     setAddress(addressDraft)
     setCodAvailability('unverified')
     setPaymentStatus('idle')
     setPaymentError('')
     setIsEditingAddress(false)
-
-    setAddressNotice(
-      'Perubahan alamat hanya tersimpan sementara di halaman ini; belum disimpan ke akun.',
-    )
+    setAddressNotice('Perubahan alamat hanya tersimpan sementara di halaman ini; belum disimpan ke akun.')
   }
 
-  // Meminta transaksi ke backend, lalu membuka Snap.
-  const handleConfirmPayment = async () => {
+  // BACKEND TODO:
+  // Validate stock, authoritative product prices, address, carrier quote, COD eligibility, and totals before creating an order.
+  // Request transaction details from the backend and receive a Midtrans Snap Token; never use a dummy token.
+  // Initialize Midtrans Snap only with a backend-issued transaction token and handle verified frontend payment results.
+  // Never expose Midtrans Server Key or other secret credentials in frontend code.
+  const handleConfirmPayment = () => {
     if (isProcessing || isCodBlocked) return
 
-    setPaymentError('')
-
-    if (selectedPaymentMethod === 'cod') {
-      setPaymentStatus('blocked')
-      setPaymentError(
-        'COD belum terhubung dengan layanan pengiriman. Silakan gunakan pembayaran online.',
-      )
-      return
-    }
-
-    if (!import.meta.env.VITE_MIDTRANS_CLIENT_KEY) {
-      setPaymentStatus('blocked')
-      setPaymentError(
-        'Midtrans Client Key belum diatur di frontend/.env.local.',
-      )
-      return
-    }
-
-    if (!window.snap || typeof window.snap.pay !== 'function') {
-      setPaymentStatus('blocked')
-      setPaymentError(
-        'Midtrans Snap belum siap. Periksa koneksi internet dan Client Key, lalu muat ulang halaman.',
-      )
-      return
-    }
-
-    setPaymentStatus('processing')
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/payments/create`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({
-            items: items.map((item) => ({
-              id: item.id,
-              quantity: item.quantity,
-            })),
-            selectedPaymentMethod,
-            selectedBank,
-            selectedEWallet,
-            shippingId,
-            address: {
-              name: address.name,
-              phone: address.phone,
-              street: address.street,
-              district: address.district,
-              regency: address.regency,
-              province: address.province,
-              postalCode: address.postalCode,
-              note: address.note,
-            },
-          }),
-        },
-      )
-
-      const data = await response.json().catch(() => ({}))
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Backend gagal membuat transaksi.',
-        )
-      }
-
-      if (!data.token || !data.orderId) {
-        throw new Error(
-          'Backend tidak mengembalikan Snap Token atau Order ID.',
-        )
-      }
-
-      const paymentResultUrl =
-        `/pembayaran/hasil?order_id=${encodeURIComponent(data.orderId)}`
-
-      // Callback browser hanya untuk navigasi.
-      // Status final tetap diperiksa oleh PaymentResultPage ke backend.
-      window.snap.pay(data.token, {
-        language: 'id',
-
-        onSuccess: () => {
-          navigate(paymentResultUrl)
-        },
-
-        onPending: () => {
-          navigate(paymentResultUrl)
-        },
-
-        onError: () => {
-          navigate(paymentResultUrl)
-        },
-
-        onClose: () => {
-          navigate(paymentResultUrl)
-        },
-      })
-    } catch (error) {
-      setPaymentStatus('idle')
-
-      setPaymentError(
-        error instanceof Error
-          ? error.message
-          : 'Terjadi kesalahan saat membuat pembayaran.',
-      )
-    }
+    setPaymentStatus('blocked')
+    setPaymentError(
+      selectedPaymentMethod === 'cod'
+        ? 'Simulasi COD tersedia, tetapi pesanan belum dibuat karena layanan backend belum terhubung.'
+        : 'Pembayaran belum dimulai: belum ada Snap Token dari backend. Tidak ada transaksi yang dibuat.',
+    )
   }
 
   return (
@@ -392,33 +209,18 @@ export default function CheckoutPage() {
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#28633d]">
             Detail Checkout
           </p>
-
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#113B24] sm:text-3xl">
             Selesaikan Pesanan
           </h1>
         </div>
-
         <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-400 sm:text-xs">
-          <Link
-            to="/keranjang"
-            className="rounded-full bg-gray-100 px-2.5 py-1 hover:text-[#795548]"
-          >
+          <Link to="/keranjang" className="rounded-full bg-gray-100 px-2.5 py-1 hover:text-[#795548]">
             1. Keranjang
           </Link>
-
           <span aria-hidden="true">→</span>
-
-          <span className="rounded-full bg-[#795548] px-2.5 py-1 text-white">
-            2. Checkout
-          </span>
-
-          <span aria-hidden="true" className="hidden sm:inline">
-            →
-          </span>
-
-          <span className="hidden rounded-full bg-gray-100 px-2.5 py-1 sm:inline">
-            3. Selesai
-          </span>
+          <span className="rounded-full bg-[#795548] px-2.5 py-1 text-white">2. Checkout</span>
+          <span aria-hidden="true" className="hidden sm:inline">→</span>
+          <span className="hidden rounded-full bg-gray-100 px-2.5 py-1 sm:inline">3. Selesai</span>
         </div>
       </div>
 
@@ -430,35 +232,20 @@ export default function CheckoutPage() {
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF3EE] text-[#14452B]">
                   <MapPin className="h-4 w-4" aria-hidden="true" />
                 </span>
-
                 <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-gray-900">
-                    Informasi Pengiriman
-                  </h2>
-
+                  <h2 className="text-sm font-bold text-gray-900">Informasi Pengiriman</h2>
                   <p className="mt-1 text-sm font-semibold text-[#113B24]">
-                    {address.name}{' '}
-                    <span className="font-normal text-gray-500">
-                      · {address.phone}
-                    </span>
+                    {address.name} <span className="font-normal text-gray-500">· {address.phone}</span>
                   </p>
-
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500">
-                    {fullAddress}
-                  </p>
-
+                  <p className="mt-1 text-xs leading-relaxed text-gray-500">{fullAddress}</p>
                   {address.note && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      Catatan: {address.note}
-                    </p>
+                    <p className="mt-1 text-xs text-gray-500">Catatan: {address.note}</p>
                   )}
-
                   <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                     Contoh alamat
                   </span>
                 </div>
               </div>
-
               {!isEditingAddress && (
                 <button
                   type="button"
@@ -479,11 +266,10 @@ export default function CheckoutPage() {
                 onSubmit={saveAddressDraft}
                 className="mt-4 border-t border-gray-100 pt-4"
               >
-                <AddressFields
-                  value={addressDraft}
-                  onChange={updateAddressDraft}
-                />
-
+                {/* BACKEND TODO:
+                    Fetch saved addresses and persist the selected or edited address after ownership and field validation.
+                */}
+                <AddressFields value={addressDraft} onChange={updateAddressDraft} />
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
                   <button
                     type="button"
@@ -492,7 +278,6 @@ export default function CheckoutPage() {
                   >
                     Batal
                   </button>
-
                   <button
                     type="submit"
                     className="min-h-11 rounded-xl bg-[#14452B] px-4 text-sm font-semibold text-white hover:bg-[#113B24]"
@@ -502,12 +287,8 @@ export default function CheckoutPage() {
                 </div>
               </form>
             )}
-
             {addressNotice && (
-              <p
-                role="status"
-                className="mt-3 text-xs leading-relaxed text-amber-800"
-              >
+              <p role="status" className="mt-3 text-xs leading-relaxed text-amber-800">
                 {addressNotice}
               </p>
             )}
@@ -516,53 +297,31 @@ export default function CheckoutPage() {
           <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
             <div className="border-b border-gray-100 px-4 py-3 sm:px-5">
               <h2 className="text-sm font-bold text-gray-900">
-                Ringkasan Produk{' '}
-                <span className="font-medium text-gray-400">
-                  ({cartCount} item)
-                </span>
+                Ringkasan Produk <span className="font-medium text-gray-400">({cartCount} item)</span>
               </h2>
             </div>
-
             <ul className="divide-y divide-gray-50">
               {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-4"
-                >
+                <li key={item.id} className="flex gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-4">
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#eef2eb]">
                     {item.image ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="h-full w-full object-cover"
-                      />
+                      <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full items-center justify-center p-1 text-center text-[8px] font-medium text-gray-500">
                         {(item.imageLabel || item.name).slice(0, 14)}
                       </div>
                     )}
                   </div>
-
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-sm font-semibold text-gray-900">
-                      {item.name}
-                    </p>
-
+                    <p className="line-clamp-2 text-sm font-semibold text-gray-900">{item.name}</p>
                     <p className="mt-0.5 text-[11px] text-gray-500">
-                      {item.priceLabel || item.unitDetail} ·{' '}
-                      {formatCurrency(item.price)} {item.unit}
+                      {item.priceLabel || item.unitDetail} · {formatCurrency(item.price)} {item.unit}
                     </p>
-
-                    <p className="text-[11px] text-gray-500">
-                      Jumlah: {item.quantity}
-                    </p>
+                    <p className="text-[11px] text-gray-500">Jumlah: {item.quantity}</p>
                   </div>
-
                   <p className="shrink-0 text-right text-sm font-bold text-[#113B24]">
                     {formatCurrency(item.price * item.quantity)}
-                    <span className="mt-0.5 block text-[10px] font-normal text-gray-500">
-                      Subtotal
-                    </span>
+                    <span className="mt-0.5 block text-[10px] font-normal text-gray-500">Subtotal</span>
                   </p>
                 </li>
               ))}
@@ -571,26 +330,17 @@ export default function CheckoutPage() {
 
           <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex items-center gap-2">
-              <Snowflake
-                className="h-4 w-4 text-cyan-700"
-                aria-hidden="true"
-              />
-
-              <h2 className="text-sm font-bold text-gray-900">
-                Informasi Pengiriman & Logistik
-              </h2>
+              <Snowflake className="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <h2 className="text-sm font-bold text-gray-900">Informasi Pengiriman & Logistik</h2>
             </div>
-
             <p className="mt-1 text-xs leading-relaxed text-amber-800">
-              Biaya dan layanan berikut hanya contoh tampilan, belum merupakan
-              penawaran kurir.
+              Biaya dan layanan berikut hanya contoh tampilan, belum merupakan penawaran kurir.
             </p>
-
+            {/* BACKEND TODO:
+                Retrieve destination-specific carrier quotes, delivery estimates, fresh/frozen handling, and COD eligibility.
+            */}
             <fieldset className="mt-3 space-y-2">
-              <legend className="sr-only">
-                Pilih opsi pengiriman contoh
-              </legend>
-
+              <legend className="sr-only">Pilih opsi pengiriman contoh</legend>
               {SHIPPING.map((option) => (
                 <label
                   key={option.id}
@@ -608,25 +358,17 @@ export default function CheckoutPage() {
                     onChange={() => setShippingId(option.id)}
                     className="mt-1 h-4 w-4 shrink-0 accent-[#795548]"
                   />
-
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
                       {option.name}
-
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600">
                         Contoh
                       </span>
                     </span>
-
-                    <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
-                      {option.desc}
-                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{option.desc}</span>
                   </span>
-
                   <span className="shrink-0 text-right text-xs font-bold text-[#113B24]">
-                    {option.price === 0
-                      ? 'Rp 0'
-                      : formatCurrency(option.price)}
+                    {option.price === 0 ? 'Rp 0' : formatCurrency(option.price)}
                   </span>
                 </label>
               ))}
@@ -652,90 +394,59 @@ export default function CheckoutPage() {
 
         <aside className="h-fit lg:sticky lg:top-28">
           <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="text-sm font-bold text-gray-900">
-              Ringkasan Pembayaran
-            </h2>
-
+            <h2 className="text-sm font-bold text-gray-900">Ringkasan Pembayaran</h2>
             <dl className="mt-4 space-y-2.5 text-sm">
               <div className="flex justify-between gap-3 text-gray-600">
                 <dt>Subtotal produk</dt>
-                <dd className="shrink-0 font-semibold text-gray-900">
-                  {formatCurrency(cartTotal)}
-                </dd>
+                <dd className="shrink-0 font-semibold text-gray-900">{formatCurrency(cartTotal)}</dd>
               </div>
-
               <div className="flex justify-between gap-3 text-gray-600">
                 <dt>Ongkir contoh ({shipping.name.split(' ')[0]})</dt>
                 <dd className="shrink-0 font-semibold text-gray-900">
-                  {shipping.price === 0
-                    ? 'Rp 0'
-                    : formatCurrency(shippingCost)}
+                  {shipping.price === 0 ? 'Rp 0' : formatCurrency(shippingCost)}
                 </dd>
               </div>
-
               <div className="flex justify-between gap-3 text-gray-600">
                 <dt>Biaya layanan contoh</dt>
-                <dd className="shrink-0 font-semibold text-gray-900">
-                  {formatCurrency(serviceFee)}
-                </dd>
+                <dd className="shrink-0 font-semibold text-gray-900">{formatCurrency(serviceFee)}</dd>
               </div>
-
               {selectedPaymentMethod === 'cod' && (
                 <div className="flex justify-between gap-3 text-gray-600">
                   <dt>Biaya tambahan COD</dt>
-                  <dd className="shrink-0 text-right font-medium">
-                    Belum ditetapkan
-                  </dd>
+                  <dd className="shrink-0 text-right font-medium">Belum ditetapkan</dd>
                 </div>
               )}
-
               <div className="border-t border-gray-100 pt-3">
                 <div className="flex justify-between gap-3">
-                  <dt className="font-bold text-gray-900">
-                    Total contoh
-                  </dt>
-
-                  <dd className="shrink-0 text-lg font-bold text-[#113B24]">
-                    {formatCurrency(grandTotal)}
-                  </dd>
+                  <dt className="font-bold text-gray-900">Total contoh</dt>
+                  <dd className="shrink-0 text-lg font-bold text-[#113B24]">{formatCurrency(grandTotal)}</dd>
                 </div>
               </div>
             </dl>
-
             <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
-              Backend memvalidasi ulang harga produk, ongkir contoh, biaya
-              layanan, dan total transaksi sebelum meminta Snap Token.
+              Total dan biaya di atas adalah perhitungan frontend sementara. Backend harus
+              memvalidasi ulang harga, ongkir, diskon, dan total akhir.
             </p>
 
             {paymentError && (
-              <p
-                id="payment-action-status"
-                role="alert"
-                className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
-              >
+              <p id="payment-action-status" role="alert" className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
                 {paymentError}
               </p>
             )}
 
             <motion.button
               type="button"
-              whileTap={
-                isCodBlocked || isProcessing
-                  ? undefined
-                  : { scale: 0.98 }
-              }
+              whileTap={isCodBlocked || isProcessing ? undefined : { scale: 0.98 }}
               onClick={handleConfirmPayment}
               disabled={isProcessing || isCodBlocked}
               className="mt-5 min-h-12 w-full rounded-2xl bg-[#795548] px-3 py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#5d4037] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 disabled:shadow-none"
             >
-              {isProcessing
-                ? 'Memproses...'
-                : `${confirmLabel} · ${formatCurrency(grandTotal)}`}
+              {isProcessing ? 'Memproses...' : `${confirmLabel} · ${formatCurrency(grandTotal)}`}
             </motion.button>
 
             {selectedPaymentMethod === 'cod' && isCodBlocked && (
               <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-500">
-                Ketersediaan COD belum dikonfirmasi oleh backend.
+                Tombol aktif setelah backend mengonfirmasi COD tersedia untuk alamat ini.
               </p>
             )}
 
@@ -749,10 +460,7 @@ export default function CheckoutPage() {
                   key={label}
                   className="inline-flex items-center gap-1 rounded-full bg-[#F7F9F6] px-2 py-1 text-[10px] font-medium text-gray-600"
                 >
-                  <Icon
-                    className="h-3 w-3 text-[#14452B]"
-                    aria-hidden="true"
-                  />
+                  <Icon className="h-3 w-3 text-[#14452B]" aria-hidden="true" />
                   {label}
                 </span>
               ))}
@@ -763,24 +471,19 @@ export default function CheckoutPage() {
                 <summary className="cursor-pointer text-xs font-semibold text-gray-700">
                   Pratinjau hasil pembayaran (simulasi developer)
                 </summary>
-
                 <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-                  Hanya untuk memeriksa tampilan status. Tidak membuat
-                  pesanan atau transaksi Midtrans.
+                  Hanya untuk memeriksa tampilan status. Tidak membuat pesanan, token, QR, atau
+                  transaksi.
                 </p>
-
                 <div className="mt-2 grid gap-1.5">
                   {PAYMENT_PREVIEWS.map((preview) => (
                     <button
                       key={preview.status}
                       type="button"
                       onClick={() =>
-                        navigate(
-                          `/pembayaran/hasil?preview=1&status=${preview.status}`,
-                          {
-                            state: { amount: grandTotal },
-                          },
-                        )
+                        navigate(`/pembayaran/hasil?preview=1&status=${preview.status}`, {
+                          state: { amount: grandTotal },
+                        })
                       }
                       className="min-h-9 rounded-lg bg-gray-50 px-3 text-left text-xs font-medium text-gray-700 hover:bg-gray-100"
                     >
@@ -800,15 +503,9 @@ export default function CheckoutPage() {
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] text-gray-500">
-              Total contoh
-            </p>
-
-            <p className="text-base font-bold text-[#113B24]">
-              {formatCurrency(grandTotal)}
-            </p>
+            <p className="text-[10px] text-gray-500">Total contoh</p>
+            <p className="text-base font-bold text-[#113B24]">{formatCurrency(grandTotal)}</p>
           </div>
-
           <button
             type="button"
             onClick={handleConfirmPayment}
