@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, useCallback, useEffect } from 'react'
+import { apiRequest } from '../utils/apiClient'
 
 const AuthContext = createContext(null)
 
@@ -95,12 +96,12 @@ export function AuthProvider({ children }) {
     return result.user
   }, [])
 
-  // BACKEND TODO:
-  // Implement server-side session invalidation during logout.
-  // Implement secure logout and session invalidation.
-  // Revoke the server session/refresh token and expire its secure cookie before clearing local authentication state.
-  const logout = useCallback(() => {
-    setUser(null)
+  const logout = useCallback(async () => {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' })
+    } finally {
+      setUser(null)
+    }
   }, [])
 
   const value = useMemo(

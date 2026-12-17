@@ -513,6 +513,8 @@ public class AuthController : ControllerBase
                 email = email ?? string.Empty,
                 phone = string.Empty,
                 city = string.Empty,
+                birthday = string.Empty,
+                gender = string.Empty,
                 bio = string.Empty,
                 avatarUrl = string.Empty,
                 addresses = new List<UserAddress>()
@@ -526,6 +528,8 @@ public class AuthController : ControllerBase
             email = user.Email,
             phone = user.Phone,
             city = user.City,
+            birthday = user.Birthday,
+            gender = user.Gender,
             bio = user.Bio,
             avatarUrl = user.AvatarUrl,
             addresses = user.Addresses
@@ -565,6 +569,8 @@ public class AuthController : ControllerBase
         }
         user.Phone = request.Phone?.Trim() ?? string.Empty;
         user.City = request.City?.Trim() ?? string.Empty;
+        user.Birthday = request.Birthday?.Trim() ?? string.Empty;
+        user.Gender = request.Gender?.Trim() ?? string.Empty;
         user.Bio = request.Bio?.Trim() ?? string.Empty;
         user.AvatarUrl = request.AvatarUrl ?? string.Empty;
         if (request.Addresses != null)
@@ -581,6 +587,8 @@ public class AuthController : ControllerBase
             email = user.Email,
             phone = user.Phone,
             city = user.City,
+            birthday = user.Birthday,
+            gender = user.Gender,
             bio = user.Bio,
             avatarUrl = user.AvatarUrl,
             addresses = user.Addresses,

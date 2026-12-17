@@ -1,49 +1,21 @@
-import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { BadgeCheck, MapPin, Snowflake, ShieldCheck } from 'lucide-react'
 import PaymentMethodSelector from '../components/PaymentMethodSelector'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
+import { apiRequest } from '../utils/apiClient'
 import formatCurrency from '../utils/formatCurrency'
 
-const SHIPPING = [
-  {
-    id: 'cold',
-    name: 'Rantai Dingin Khusus',
-    desc: 'Contoh layanan untuk produk segar dan beku; ketersediaan belum diverifikasi.',
-    price: 20000,
-  },
-  {
-    id: 'express',
-    name: 'Express Same-Day',
-    desc: 'Contoh layanan area tertentu; estimasi belum dikonfirmasi kurir.',
-    price: 35000,
-  },
-  {
-    id: 'pickup',
-    name: 'Ambil di Sentra / Pickup',
-    desc: 'Contoh opsi pickup; lokasi dan jadwal perlu dikonfirmasi.',
-    price: 0,
-  },
-]
-
-const PAYMENT_PREVIEWS = [
-  { status: 'success', label: 'Pembayaran berhasil' },
-  { status: 'confirming', label: 'Menunggu konfirmasi' },
-  { status: 'pending', label: 'Menunggu pembayaran' },
-  { status: 'failed', label: 'Pembayaran gagal' },
-  { status: 'expired', label: 'Pembayaran kedaluwarsa' },
-  { status: 'cod-created', label: 'Pesanan COD dibuat' },
-]
-
-const INITIAL_ADDRESS = {
-  name: 'Budi Santoso',
-  phone: '+62 812-3456-7890',
-  street: 'Jl. Merdeka Raya No. 42, RT 01/RW 03',
-  district: 'Pati',
-  regency: 'Pati',
-  province: 'Jawa Tengah',
-  postalCode: '59111',
+const EMPTY_ADDRESS = {
+  name: '',
+  phone: '',
+  street: '',
+  district: '',
+  regency: '',
+  province: '',
+  postalCode: '',
   note: '',
 }
 
@@ -138,30 +110,89 @@ function AddressFields({ value, onChange }) {
 }
 
 export default function CheckoutPage() {
-  const { items, cartCount, cartTotal } = useCart()
-  const navigate = useNavigate()
+  const { items, cartCount, cartTotal, clearCart } = useCart()
+  const { user, isAuthenticated, isAuthLoading } = useAuth()
   const [shippingId, setShippingId] = useState('cold')
+  const [shippingOptions, setShippingOptions] = useState([])
+  const [serviceFee, setServiceFee] = useState(0)
+  const [shippingLoading, setShippingLoading] = useState(true)
+  const [shippingError, setShippingError] = useState('')
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('va')
   const [selectedBank, setSelectedBank] = useState('bca')
   const [selectedEWallet, setSelectedEWallet] = useState('gopay')
-  const [codAvailability, setCodAvailability] = useState('unverified')
   const [paymentStatus, setPaymentStatus] = useState('idle')
   const [paymentError, setPaymentError] = useState('')
-  const [address, setAddress] = useState(INITIAL_ADDRESS)
-  const [addressDraft, setAddressDraft] = useState(INITIAL_ADDRESS)
+  const [address, setAddress] = useState(EMPTY_ADDRESS)
+  const [addressDraft, setAddressDraft] = useState(EMPTY_ADDRESS)
+  const [savedProfile, setSavedProfile] = useState(null)
+  const [addressSaved, setAddressSaved] = useState(false)
   const [isEditingAddress, setIsEditingAddress] = useState(false)
   const [addressNotice, setAddressNotice] = useState('')
   const isProcessing = paymentStatus === 'processing'
+
+  useEffect(() => {
+    if (isAuthLoading || !isAuthenticated) return
+
+    let active = true
+    apiRequest('/api/auth/profile')
+      .then((profile) => {
+        if (!active) return
+        setSavedProfile(profile)
+        const primaryAddress = (profile.addresses || []).find((item) => item.isDefault)
+          || profile.addresses?.[0]
+        if (primaryAddress) {
+          setAddressSaved(true)
+          setAddress({
+            name: primaryAddress.recipient || profile.name || '',
+            phone: primaryAddress.phone || profile.phone || '',
+            street: primaryAddress.street || '',
+            district: primaryAddress.district || primaryAddress.city || '',
+            regency: primaryAddress.regency || '',
+            province: primaryAddress.province || '',
+            postalCode: primaryAddress.postalCode || '',
+            note: primaryAddress.note || '',
+          })
+        } else {
+          setAddress((current) => ({
+            ...current,
+            name: profile.name || '',
+            phone: profile.phone || '',
+          }))
+        }
+      })
+      .catch((loadError) => {
+        if (active) setAddressNotice(loadError.message || 'Alamat akun gagal dimuat.')
+      })
+    return () => { active = false }
+  }, [isAuthLoading, isAuthenticated])
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/payments/shipping-options')
+      .then((result) => {
+        if (active) {
+          setShippingOptions(result.options || [])
+          setServiceFee(Number(result.serviceFee) || 0)
+          setShippingId(result.options?.[0]?.id || '')
+        }
+      })
+      .catch((loadError) => {
+        if (active) setShippingError(loadError.message || 'Pilihan pengiriman gagal dimuat.')
+      })
+      .finally(() => {
+        if (active) setShippingLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   if (items.length === 0) {
     return <Navigate to="/keranjang" replace />
   }
 
-  const shipping = SHIPPING.find((option) => option.id === shippingId) || SHIPPING[0]
-  const shippingCost = shipping.price
-  const serviceFee = 1500
+  const shipping = shippingOptions.find((option) => option.id === shippingId)
+  const shippingCost = shipping?.price || 0
   const grandTotal = cartTotal + shippingCost + serviceFee
-  const isCodBlocked = selectedPaymentMethod === 'cod' && codAvailability !== 'available'
+  const isCodBlocked = selectedPaymentMethod === 'cod'
   const confirmLabel = selectedPaymentMethod === 'cod' ? 'Buat Pesanan' : 'Bayar Sekarang'
   const fullAddress = `${address.street}, Kec. ${address.district}, Kab. ${address.regency}, ${address.province} ${address.postalCode}`
   const addressSummary = `${address.name} · ${address.phone} · ${fullAddress}`
@@ -176,30 +207,103 @@ export default function CheckoutPage() {
     setAddressDraft((current) => ({ ...current, [event.target.name]: event.target.value }))
   }
 
-  const saveAddressDraft = (event) => {
+  const saveAddressDraft = async (event) => {
     event.preventDefault()
+    if (isAuthenticated) {
+      try {
+        const currentAddresses = savedProfile?.addresses || []
+        const defaultAddress = currentAddresses.find((item) => item.isDefault)
+        const addresses = currentAddresses
+          .filter((item) => item.id !== defaultAddress?.id)
+          .map((item) => ({ ...item, isDefault: false }))
+        addresses.push({
+          id: defaultAddress?.id || window.crypto?.randomUUID?.() || `address-${Date.now()}`,
+          label: 'Pengiriman',
+          recipient: addressDraft.name,
+          phone: addressDraft.phone,
+          street: addressDraft.street,
+          city: addressDraft.district,
+          province: addressDraft.province,
+          regency: addressDraft.regency,
+          district: addressDraft.district,
+          village: '',
+          postalCode: addressDraft.postalCode,
+          note: addressDraft.note,
+          isDefault: true,
+        })
+        const updatedProfile = await apiRequest('/api/auth/profile', {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: savedProfile?.name || user?.name || addressDraft.name,
+            phone: savedProfile?.phone || addressDraft.phone,
+            city: savedProfile?.city || '',
+            birthday: savedProfile?.birthday || '',
+            gender: savedProfile?.gender || '',
+            bio: savedProfile?.bio || '',
+            avatarUrl: savedProfile?.avatarUrl || '',
+            addresses,
+          }),
+        })
+        setSavedProfile(updatedProfile)
+      } catch (saveError) {
+        setAddressNotice(saveError.message || 'Alamat gagal disimpan ke akun.')
+        return
+      }
+    }
     setAddress(addressDraft)
-    setCodAvailability('unverified')
+    setAddressSaved(isAuthenticated)
     setPaymentStatus('idle')
     setPaymentError('')
     setIsEditingAddress(false)
-    setAddressNotice('Perubahan alamat hanya tersimpan sementara di halaman ini; belum disimpan ke akun.')
+    setAddressNotice(isAuthenticated
+      ? 'Alamat utama berhasil disimpan ke akun.'
+      : 'Alamat hanya berlaku untuk checkout ini. Masuk untuk menyimpannya ke akun.')
   }
 
-  // BACKEND TODO:
-  // Validate stock, authoritative product prices, address, carrier quote, COD eligibility, and totals before creating an order.
-  // Request transaction details from the backend and receive a Midtrans Snap Token; never use a dummy token.
-  // Initialize Midtrans Snap only with a backend-issued transaction token and handle verified frontend payment results.
-  // Never expose Midtrans Server Key or other secret credentials in frontend code.
-  const handleConfirmPayment = () => {
+  const handleConfirmPayment = async () => {
     if (isProcessing || isCodBlocked) return
 
-    setPaymentStatus('blocked')
-    setPaymentError(
-      selectedPaymentMethod === 'cod'
-        ? 'Simulasi COD tersedia, tetapi pesanan belum dibuat karena layanan backend belum terhubung.'
-        : 'Pembayaran belum dimulai: belum ada Snap Token dari backend. Tidak ada transaksi yang dibuat.',
-    )
+    setPaymentStatus('processing')
+    setPaymentError('')
+    try {
+      const requestItems = items.map((item) => ({
+        id: Number(item.id),
+        quantity: item.quantity,
+      }))
+      if (requestItems.some((item) => !Number.isInteger(item.id) || item.id <= 0)) {
+        throw new Error('Keranjang memuat produk yang tidak memiliki ID database yang valid.')
+      }
+
+      const payment = await apiRequest('/api/payments/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          items: requestItems,
+          selectedPaymentMethod,
+          selectedBank,
+          selectedEWallet,
+          shippingId,
+          address: {
+            name: address.name,
+            phone: address.phone,
+            street: address.street,
+            district: address.district,
+            regency: address.regency,
+            province: address.province,
+            postalCode: address.postalCode,
+            note: address.note,
+          },
+        }),
+      })
+
+      if (!payment.redirectUrl) {
+        throw new Error('Backend tidak mengembalikan URL pembayaran.')
+      }
+      clearCart()
+      window.location.assign(payment.redirectUrl)
+    } catch (paymentRequestError) {
+      setPaymentStatus('failed')
+      setPaymentError(paymentRequestError.message || 'Pesanan gagal dibuat.')
+    }
   }
 
   return (
@@ -241,8 +345,8 @@ export default function CheckoutPage() {
                   {address.note && (
                     <p className="mt-1 text-xs text-gray-500">Catatan: {address.note}</p>
                   )}
-                  <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                    Contoh alamat
+                  <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${addressSaved ? 'bg-[#EBF3EE] text-[#14452B]' : 'bg-amber-50 text-amber-800'}`}>
+                    {addressSaved ? 'Alamat akun tersimpan' : 'Belum tersimpan ke akun'}
                   </span>
                 </div>
               </div>
@@ -266,9 +370,6 @@ export default function CheckoutPage() {
                 onSubmit={saveAddressDraft}
                 className="mt-4 border-t border-gray-100 pt-4"
               >
-                {/* BACKEND TODO:
-                    Fetch saved addresses and persist the selected or edited address after ownership and field validation.
-                */}
                 <AddressFields value={addressDraft} onChange={updateAddressDraft} />
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
                   <button
@@ -280,9 +381,10 @@ export default function CheckoutPage() {
                   </button>
                   <button
                     type="submit"
-                    className="min-h-11 rounded-xl bg-[#14452B] px-4 text-sm font-semibold text-white hover:bg-[#113B24]"
+                    disabled={isProcessing}
+                    className="min-h-11 rounded-xl bg-[#14452B] px-4 text-sm font-semibold text-white hover:bg-[#113B24] disabled:opacity-60"
                   >
-                    Simpan Sementara
+                    Simpan Alamat
                   </button>
                 </div>
               </form>
@@ -333,15 +435,14 @@ export default function CheckoutPage() {
               <Snowflake className="h-4 w-4 text-cyan-700" aria-hidden="true" />
               <h2 className="text-sm font-bold text-gray-900">Informasi Pengiriman & Logistik</h2>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-amber-800">
-              Biaya dan layanan berikut hanya contoh tampilan, belum merupakan penawaran kurir.
+            <p className="mt-1 text-xs leading-relaxed text-gray-500">
+              Pilihan ongkir divalidasi kembali oleh backend saat pesanan dibuat.
             </p>
-            {/* BACKEND TODO:
-                Retrieve destination-specific carrier quotes, delivery estimates, fresh/frozen handling, and COD eligibility.
-            */}
+            {shippingLoading && <p role="status" className="mt-3 text-xs text-gray-500">Memuat pilihan pengiriman...</p>}
+            {shippingError && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{shippingError}</p>}
             <fieldset className="mt-3 space-y-2">
-              <legend className="sr-only">Pilih opsi pengiriman contoh</legend>
-              {SHIPPING.map((option) => (
+              <legend className="sr-only">Pilih opsi pengiriman</legend>
+              {shippingOptions.map((option) => (
                 <label
                   key={option.id}
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
@@ -361,9 +462,6 @@ export default function CheckoutPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
                       {option.name}
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600">
-                        Contoh
-                      </span>
                     </span>
                     <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{option.desc}</span>
                   </span>
@@ -382,12 +480,6 @@ export default function CheckoutPage() {
             onSelectBank={setSelectedBank}
             selectedEWallet={selectedEWallet}
             onSelectEWallet={setSelectedEWallet}
-            codAvailability={codAvailability}
-            onCodAvailabilityChange={(value) => {
-              setCodAvailability(value)
-              setPaymentError('')
-              setPaymentStatus('idle')
-            }}
             addressSummary={addressSummary}
           />
         </div>
@@ -401,13 +493,13 @@ export default function CheckoutPage() {
                 <dd className="shrink-0 font-semibold text-gray-900">{formatCurrency(cartTotal)}</dd>
               </div>
               <div className="flex justify-between gap-3 text-gray-600">
-                <dt>Ongkir contoh ({shipping.name.split(' ')[0]})</dt>
+                <dt>Biaya pengiriman ({shipping?.name.split(' ')[0] || '—'})</dt>
                 <dd className="shrink-0 font-semibold text-gray-900">
-                  {shipping.price === 0 ? 'Rp 0' : formatCurrency(shippingCost)}
+                  {shippingCost === 0 ? 'Rp 0' : formatCurrency(shippingCost)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 text-gray-600">
-                <dt>Biaya layanan contoh</dt>
+                <dt>Biaya layanan</dt>
                 <dd className="shrink-0 font-semibold text-gray-900">{formatCurrency(serviceFee)}</dd>
               </div>
               {selectedPaymentMethod === 'cod' && (
@@ -418,14 +510,13 @@ export default function CheckoutPage() {
               )}
               <div className="border-t border-gray-100 pt-3">
                 <div className="flex justify-between gap-3">
-                  <dt className="font-bold text-gray-900">Total contoh</dt>
+                  <dt className="font-bold text-gray-900">Total checkout</dt>
                   <dd className="shrink-0 text-lg font-bold text-[#113B24]">{formatCurrency(grandTotal)}</dd>
                 </div>
               </div>
             </dl>
             <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
-              Total dan biaya di atas adalah perhitungan frontend sementara. Backend harus
-              memvalidasi ulang harga, ongkir, diskon, dan total akhir.
+              Backend memvalidasi ulang harga produk, biaya pengiriman, dan total akhir.
             </p>
 
             {paymentError && (
@@ -436,9 +527,9 @@ export default function CheckoutPage() {
 
             <motion.button
               type="button"
-              whileTap={isCodBlocked || isProcessing ? undefined : { scale: 0.98 }}
+              whileTap={isCodBlocked || isProcessing || shippingLoading || !shipping ? undefined : { scale: 0.98 }}
               onClick={handleConfirmPayment}
-              disabled={isProcessing || isCodBlocked}
+              disabled={isProcessing || isCodBlocked || shippingLoading || !shipping}
               className="mt-5 min-h-12 w-full rounded-2xl bg-[#795548] px-3 py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#5d4037] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 disabled:shadow-none"
             >
               {isProcessing ? 'Memproses...' : `${confirmLabel} · ${formatCurrency(grandTotal)}`}
@@ -446,13 +537,13 @@ export default function CheckoutPage() {
 
             {selectedPaymentMethod === 'cod' && isCodBlocked && (
               <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-500">
-                Tombol aktif setelah backend mengonfirmasi COD tersedia untuk alamat ini.
+                COD belum tersedia pada backend. Pilih metode pembayaran online.
               </p>
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
               {[
-                { icon: BadgeCheck, label: 'Mitra contoh' },
+                { icon: BadgeCheck, label: 'Produk terverifikasi' },
                 { icon: Snowflake, label: 'Rantai dingin' },
                 { icon: ShieldCheck, label: 'Metode aman' },
               ].map(({ icon: Icon, label }) => (
@@ -466,33 +557,6 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-            {import.meta.env.DEV && (
-              <details className="mt-4 rounded-xl border border-dashed border-gray-300 p-3">
-                <summary className="cursor-pointer text-xs font-semibold text-gray-700">
-                  Pratinjau hasil pembayaran (simulasi developer)
-                </summary>
-                <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-                  Hanya untuk memeriksa tampilan status. Tidak membuat pesanan, token, QR, atau
-                  transaksi.
-                </p>
-                <div className="mt-2 grid gap-1.5">
-                  {PAYMENT_PREVIEWS.map((preview) => (
-                    <button
-                      key={preview.status}
-                      type="button"
-                      onClick={() =>
-                        navigate(`/pembayaran/hasil?preview=1&status=${preview.status}`, {
-                          state: { amount: grandTotal },
-                        })
-                      }
-                      className="min-h-9 rounded-lg bg-gray-50 px-3 text-left text-xs font-medium text-gray-700 hover:bg-gray-100"
-                    >
-                      {preview.label}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            )}
           </div>
         </aside>
       </div>
@@ -503,13 +567,13 @@ export default function CheckoutPage() {
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] text-gray-500">Total contoh</p>
+            <p className="text-[10px] text-gray-500">Total checkout</p>
             <p className="text-base font-bold text-[#113B24]">{formatCurrency(grandTotal)}</p>
           </div>
           <button
             type="button"
             onClick={handleConfirmPayment}
-            disabled={isProcessing || isCodBlocked}
+            disabled={isProcessing || isCodBlocked || shippingLoading || !shipping}
             className="min-h-11 shrink-0 rounded-xl bg-[#795548] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5d4037] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
           >
             {isProcessing ? 'Memproses...' : confirmLabel}

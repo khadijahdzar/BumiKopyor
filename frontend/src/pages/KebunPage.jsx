@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
+import { divIcon } from 'leaflet'
+import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
 import {
   MapPin,
   Search,
@@ -15,220 +18,125 @@ import {
   Navigation,
 } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
+import { apiRequest } from '../utils/apiClient'
 
 const DEFAULT_MAP_CENTER = { latitude: -6.5110016, longitude: 111.0320124 }
-const INITIAL_MAP_ZOOM = 15
+const INITIAL_MAP_ZOOM = 13
 
-function getMapUrl(farm, zoom) {
-  const center = farm || DEFAULT_MAP_CENTER
-  const zoomScale = 2 ** (13 - zoom)
-  const longitudeOffset = 0.16 * zoomScale
-  const latitudeOffset = 0.12 * zoomScale
-  const bounds = [
-    center.longitude - longitudeOffset,
-    center.latitude - latitudeOffset,
-    center.longitude + longitudeOffset,
-    center.latitude + latitudeOffset,
-  ].join(',')
-  const marker = farm ? `&marker=${farm.latitude},${farm.longitude}` : ''
-
-  return `https://www.openstreetmap.org/export/embed.html?bbox=${bounds}&layer=mapnik${marker}`
+function hasCoordinates(farm) {
+  return Number.isFinite(farm?.latitude) &&
+    farm.latitude >= -90 &&
+    farm.latitude <= 90 &&
+    Number.isFinite(farm?.longitude) &&
+    farm.longitude >= -180 &&
+    farm.longitude <= 180
 }
 
 function getGoogleMapsUrl(farm) {
-  return `https://www.google.com/maps?cid=${farm.googleMapsCid}`
+  const coordinates = hasCoordinates(farm) ? `${farm.latitude},${farm.longitude} ` : ''
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${coordinates}${farm.name} ${farm.location}`)}`
 }
 
-function getFlyOffset(from, to, zoom) {
-  if (!from || !to || from.id === to.id) return { x: 0, y: 0 }
-
-  const worldScale = (256 * 2 ** zoom) / 360
-  const latitudeToMercatorY = (latitude) => {
-    const radians = (latitude * Math.PI) / 180
-    return (1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2
-  }
-  const worldHeight = 256 * 2 ** zoom
-  const x = (from.longitude - to.longitude) * worldScale
-  const y = (latitudeToMercatorY(from.latitude) - latitudeToMercatorY(to.latitude)) * worldHeight
-
-  return {
-    x: Math.max(-64, Math.min(64, x)),
-    y: Math.max(-64, Math.min(64, y)),
-  }
+function getWhatsAppNumber(phone) {
+  const digits = phone.replace(/\D/g, '')
+  return digits.startsWith('0') ? `62${digits.slice(1)}` : digits
 }
 
-// BACKEND TODO:
-// Fetch verified farm profiles and contact data; store owner-consented coordinates and only render precise markers for verified locations.
-const FARMS = [
-  {
-    id: 1,
-    name: 'Agro Kopyor Kenanti',
-    verified: true,
-    rating: 4.9,
-    reviews: 128,
-    location: 'Dukuhseti, Pati',
-    address: 'Jl. Tayu - Puncel, RT.06/RW.01, Krajan Kinanti, Kenanti, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
-    latitude: -6.4909877,
-    longitude: 111.0415096,
-    googleMapsCid: '4900132187813058367',
-    phone: '+62 821-3400-8512',
-    focus: 'Kelapa kopyor segar Grade A & daging kopyor',
-    trees: 520,
-    tags: ['Sentra Produksi', 'Siap Kunjung'],
-    filter: 'Sentra Produksi',
-  },
-  {
-    id: 2,
-    name: 'Kampoeng Kopyor Pati',
-    verified: true,
-    rating: 5.0,
-    reviews: 64,
-    location: 'Sendangrejo, Tayu, Pati',
-    address: 'Jl. Raya Tayu Pati Bondol 02/01, Sendangrejo, Tayu, Ketapang, Sendangrejo, Pati, Kabupaten Pati, Jawa Tengah 59155',
-    latitude: -6.5608056,
-    longitude: 111.0366816,
-    googleMapsCid: '15715356415501466805',
-    phone: '+62 812-3456-7890',
-    focus: 'Sentra produksi dan agrowisata kopyor',
-    trees: 380,
-    tags: 'Bibit & Perbibitan',
-    filter: 'Bibit & Perbibitan',
-  },
-  {
-    id: 3,
-    name: 'Kebun Kelapa Kopyor Agro Potensi',
-    verified: true,
-    rating: 4.8,
-    reviews: 41,
-    location: 'Ngagel, Dukuhseti, Pati',
-    address: 'G25Q+F3F, Jl. Poh Gading, Cepoko, Ngagel, Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
-    latitude: -6.491304,
-    longitude: 111.0376679,
-    googleMapsCid: '11467838115376911511',
-    phone: '+62 813-2211-4455',
-    focus: 'Budidaya kelapa kopyor',
-    trees: 210,
-    tags: ['Wisata Edukasi'],
-    filter: 'Wisata Edukasi',
-  },
-  {
-    id: 4,
-    name: 'Kebun kopyor mbah nyumi',
-    verified: true,
-    rating: 4.7,
-    reviews: 89,
-    location: 'Ngagel, Dukuhseti, Pati',
-    address: 'G25P+GH7, Jl. Poh Gading, Cepoko, Ngagel, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
-    latitude: -6.4912065,
-    longitude: 111.0364352,
-    googleMapsCid: '2696842254388922885',
-    phone: '+62 857-1111-2233',
-    focus: 'Kebun kelapa kopyor',
-    trees: 740,
-    tags: ['Sentra Produksi', 'Wisata Edukasi'],
-    filter: 'Sentra Produksi',
-  },
-  {
-    id: 5,
-    name: 'Centra kelapa kopyor',
-    verified: true,
-    rating: 4.6,
-    reviews: 33,
-    location: 'Sambiroto, Tayu, Pati',
-    address: 'F373+CFG, Unnamed Road, Belah Lor, Sambiroto, Kec. Tayu, Kabupaten Pati, Jawa Tengah 59155',
-    latitude: -6.5364345,
-    longitude: 111.0536999,
-    googleMapsCid: '10040126259222200511',
-    phone: '+62 822-9988-7766',
-    focus: 'Kopyor potong langsung & olahan lokal',
-    trees: 290,
-    tags: ['Kopyor Potong Langsung'],
-    filter: 'Kopyor Potong Langsung',
-  },
-  {
-    id: 6,
-    name: 'Omah Kopyor Ngagel',
-    verified: true,
-    rating: 4.8,
-    reviews: 41,
-    location: 'Ngagel, Dukuhseti, Pati',
-    address: 'Jl. Poh Gading, RT.04/RW.02, Cepoko, Ngagel, Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
-    latitude: -6.4912448,
-    longitude: 111.0376184,
-    googleMapsCid: '10765849709780814573',
-    phone: '+62 813-2211-4455',
-    focus: 'Budidaya kelapa kopyor',
-    trees: 210,
-    tags: ['Sentra Produksi'],
-    filter: 'Sentra Produksi',
-  },
-  {
-    id: 7,
-    name: 'Kelapa Kopyor Dukuhseti',
-    verified: true,
-    rating: 4.7,
-    reviews: 33,
-    location: 'Ngagel, Dukuhseti, Pati',
-    address: 'Jl. Ngagel No.006/004, Cepoko, Ngagel, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
-    latitude: -6.490773,
-    longitude: 111.0340695,
-    googleMapsCid: '8144184825697810907',
-    phone: '+62 822-9988-7766',
-    focus: 'Budidaya dan penjualan kelapa kopyor',
-    trees: 290,
-    tags: ['Kopyor Potong Langsung'],
-    filter: 'Kopyor Potong Langsung',
-  },
-  {
-    id: 8,
-    name: 'Bibit Kopyor Greenhouse Nusantara',
-    verified: true,
-    rating: 4.6,
-    reviews: 33,
-    location: 'Alasdowo, Dukuhseti, Pati',
-    address: 'Sekrangkong RT 02, RW.03, Dukuh Seti, Alasdowo, Kec. Dukuhseti, Kabupaten Pati, Jawa Tengah 59158',
-    latitude: -6.4712033,
-    longitude: 111.0370704,
-    googleMapsCid: '652023507892776185',
-    phone: '+62 813-2211-4455',
-    focus: 'Pembibitan kelapa kopyor',
-    trees: 210,
-    tags: ['Bibit & Perbibitan'],
-    filter: 'Bibit & Perbibitan',
-  },
-]
+function createFarmMarkerIcon(index, selected) {
+  const background = selected ? '#14543d' : '#65a30d'
+  return divIcon({
+    className: '',
+    html: `<span style="display:flex;width:32px;height:38px;align-items:center;justify-content:center;border:3px solid white;border-radius:50% 50% 50% 0;background:${background};color:white;font-size:12px;font-weight:700;box-shadow:0 2px 8px #0005;transform:rotate(-45deg)"><span style="transform:rotate(45deg)">${index + 1}</span></span>`,
+    iconSize: [32, 38],
+    iconAnchor: [16, 38],
+    popupAnchor: [0, -34],
+  })
+}
 
-const FILTERS = [
-  'Semua Kebun',
-  'Sentra Produksi',
-  'Bibit & Perbibitan',
-  'Wisata Edukasi',
-  'Kopyor Potong Langsung',
-]
+function MapViewport({ farms, focusedFarm, zoom }) {
+  const map = useMap()
+
+  useEffect(() => {
+    const locatedFarms = farms.filter(hasCoordinates)
+    if (locatedFarms.length) {
+      map.fitBounds(
+        locatedFarms.map((farm) => [farm.latitude, farm.longitude]),
+        { padding: [36, 36], maxZoom: INITIAL_MAP_ZOOM },
+      )
+    }
+  }, [farms, map])
+
+  useEffect(() => {
+    if (focusedFarm && hasCoordinates(focusedFarm)) {
+      map.flyTo([focusedFarm.latitude, focusedFarm.longitude], zoom, { duration: 0.5 })
+    } else {
+      map.setZoom(zoom)
+    }
+  }, [focusedFarm, map, zoom])
+
+  return null
+}
 
 export default function KebunPage() {
+  const [farms, setFarms] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('Semua Kebun')
-  const [selectedId, setSelectedId] = useState(1)
+  const [selectedId, setSelectedId] = useState(null)
   const [mapZoom, setMapZoom] = useState(INITIAL_MAP_ZOOM)
-  const [mapAnimation, setMapAnimation] = useState({ x: 0, y: 0, scale: 1 })
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/partners')
+      .then((partners) => {
+        const verifiedFarms = partners.map((partner) => ({
+          ...partner,
+          name: partner.farm || partner.name,
+          location: partner.location || '',
+          address: partner.address || '',
+          verified: true,
+          rating: null,
+          reviews: null,
+          focus: partner.focus || partner.farm || '',
+          trees: partner.trees || '',
+          tags: Array.isArray(partner.tags) ? partner.tags : [],
+        }))
+        if (active) {
+          setFarms(verifiedFarms)
+          setSelectedId(verifiedFarms[0]?.id || null)
+        }
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || 'Kebun gagal dimuat dari server.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const filters = useMemo(
+    () => ['Semua Kebun', ...new Set(farms.flatMap((farm) => farm.tags))],
+    [farms],
+  )
 
   const filtered = useMemo(() => {
-    let list = [...FARMS]
+    let list = [...farms]
     if (filter !== 'Semua Kebun') {
-      list = list.filter((f) => f.filter === filter || (Array.isArray(f.tags) && f.tags.includes(filter)))
+      list = list.filter((farm) => farm.tags.includes(filter))
     }
     if (query.trim()) {
       const q = query.toLowerCase()
       list = list.filter(
-        (f) =>
-          f.name.toLowerCase().includes(q) ||
-          f.location.toLowerCase().includes(q) ||
-          f.focus.toLowerCase().includes(q),
+        (farm) =>
+          (farm.name || '').toLowerCase().includes(q) ||
+          (farm.location || '').toLowerCase().includes(q) ||
+          (farm.focus || '').toLowerCase().includes(q),
       )
     }
-    return list.sort((a, b) => b.rating - a.rating)
-  }, [query, filter])
+    return list
+  }, [farms, query, filter])
 
   const selected = filtered.find((farm) => farm.id === selectedId) || filtered[0] || null
   const selectedMapLink = selected
@@ -236,13 +144,10 @@ export default function KebunPage() {
     : 'https://www.google.com/maps/search/Kebun+Kopyor+Pati'
 
   const selectFarm = (farm) => {
-    const offset = getFlyOffset(selected, farm, mapZoom)
-    setMapAnimation({ ...offset, scale: 1.06 })
     setSelectedId(farm.id)
   }
 
   const changeMapZoom = (change) => {
-    setMapAnimation({ x: 0, y: 0, scale: change > 0 ? 0.94 : 1.06 })
     setMapZoom((current) => Math.max(13, Math.min(17, current + change)))
   }
 
@@ -275,7 +180,7 @@ export default function KebunPage() {
           />
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {FILTERS.map((f) => (
+          {filters.map((f) => (
             <button
               key={f}
               type="button"
@@ -300,6 +205,8 @@ export default function KebunPage() {
       </div>
 
       {/* List + Map */}
+      {loading && <p role="status" className="mt-4 text-sm text-gray-500">Memuat kebun terverifikasi...</p>}
+      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
       <div className="mt-6 grid gap-4 lg:mt-8 lg:h-[540px] lg:grid-cols-[minmax(300px,0.82fr)_minmax(0,1.18fr)] lg:gap-4 xl:h-[580px]">
         {/* Farm list */}
         <div className="flex min-h-[420px] flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm lg:h-full">
@@ -311,7 +218,7 @@ export default function KebunPage() {
                 {filtered.length} Hasil
               </span>
             </h2>
-            <span className="hidden shrink-0 text-[10px] text-gray-400 sm:inline">Urutkan: Rating Tertinggi</span>
+            <span className="hidden shrink-0 text-[10px] text-gray-400 sm:inline">Daftar dari MongoDB</span>
           </div>
           <ul className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto">
             {filtered.map((farm, i) => {
@@ -339,8 +246,8 @@ export default function KebunPage() {
                         )}
                         <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-gray-800">
                           <Star className="h-3 w-3 fill-[#d89536] text-[#d89536]" />
-                          {farm.rating}
-                          <span className="font-normal text-gray-400">({farm.reviews})</span>
+                          {farm.rating ? farm.rating : '—'}
+                          {farm.reviews ? <span className="font-normal text-gray-400">({farm.reviews})</span> : null}
                         </span>
                       </div>
                       <h3 className="mt-1 line-clamp-1 text-[12px] font-bold leading-snug text-[#113B24] sm:text-[13px]">
@@ -385,24 +292,43 @@ export default function KebunPage() {
 
         {/* Map panel */}
         <div className="relative h-[360px] w-full overflow-hidden rounded-3xl border border-gray-100 bg-[#e8efe9] shadow-sm sm:h-[440px] lg:h-full">
-          <motion.div
-            key={`${selected?.id || 'none'}-${mapZoom}`}
-            initial={{ opacity: 0.88, ...mapAnimation }}
-            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.22, 0.61, 0.36, 1] }}
-            className="absolute inset-0 overflow-hidden bg-[#e7f0e9]"
+          <MapContainer
+            center={[DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude]}
+            zoom={mapZoom}
+            zoomControl={false}
+            scrollWheelZoom
+            className="absolute inset-0 z-0 h-full w-full"
           >
-            <div className="absolute inset-0">
-              <iframe
-                title="Peta kebun kopyor dari OpenStreetMap"
-                src={getMapUrl(selected, mapZoom)}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="h-full w-full border-0"
-              />
-            </div>
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#e3efe7]/45" />
-          </motion.div>
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            <MapViewport farms={filtered} focusedFarm={selectedId ? selected : null} zoom={mapZoom} />
+            {filtered.filter(hasCoordinates).map((farm) => {
+              const markerIndex = farms.findIndex((item) => item.id === farm.id)
+              return (
+                <Marker
+                  key={farm.id}
+                  position={[farm.latitude, farm.longitude]}
+                  icon={createFarmMarkerIcon(markerIndex, selected?.id === farm.id)}
+                  eventHandlers={{ click: () => setSelectedId(farm.id) }}
+                >
+                  <Popup>
+                    <div className="w-56">
+                      {farm.image && <img src={farm.image} alt="" className="mb-2 h-24 w-full rounded-lg object-cover" />}
+                      <strong className="block text-sm">{farm.name}</strong>
+                      <span className="block text-xs text-gray-600">{farm.location}</span>
+                      <span className="mt-1 block text-xs">{farm.address}</span>
+                      <span className="mt-1 block text-xs">{farm.focus}</span>
+                      <span className="mt-1 block text-xs">{farm.trees}</span>
+                      {farm.phone && <a className="mt-2 inline-block text-xs font-semibold text-green-800" href={`https://wa.me/${getWhatsAppNumber(farm.phone)}`}>Hubungi mitra</a>}
+                    </div>
+                  </Popup>
+                </Marker>
+              )
+            })}
+          </MapContainer>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[400] bg-[#e3efe7]/10" />
 
           <div className="absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2 sm:inset-x-4 sm:top-4">
             <span className="rounded-full border border-white/80 bg-white/90 px-3 py-2 text-[10px] font-bold text-[#14452B] shadow-sm backdrop-blur">
@@ -435,7 +361,7 @@ export default function KebunPage() {
                     <BadgeCheck className="h-3 w-3" /> Mitra terverifikasi
                   </p>
                   <h3 className="mt-0.5 line-clamp-1 text-xs font-bold text-[#113B24]">{selected.name}</h3>
-                  <p className="mt-0.5 line-clamp-1 text-[10px] text-gray-500">{selected.location} · ★ {selected.rating}</p>
+                  <p className="mt-0.5 line-clamp-1 text-[10px] text-gray-500">{selected.location} · ★ {selected.rating || '—'}</p>
                   <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-600">{selected.focus}</p>
                 </div>
               </div>
@@ -448,14 +374,14 @@ export default function KebunPage() {
                 >
                   <ExternalLink className="h-3 w-3" /> Lihat Lokasi
                 </a>
-                <a
-                  href={`https://wa.me/${selected.phone.replace(/\D/g, '')}`}
+                {selected.phone && <a
+                  href={`https://wa.me/${getWhatsAppNumber(selected.phone)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[#14452B]/20 px-2 text-[9px] font-semibold text-[#14452B] transition hover:bg-[#F3F7F4]"
                 >
                   <Phone className="h-3 w-3" /> Hubungi Mitra
-                </a>
+                </a>}
               </div>
             </article>
           ) : (
@@ -466,7 +392,7 @@ export default function KebunPage() {
         </div>
       </div>
       <p className="mt-3 text-[10px] leading-relaxed text-gray-500">
-        Peta dasar dari OpenStreetMap. Pin mengikuti kebun yang dipilih.
+        Peta dasar dari OpenStreetMap; marker dimuat dari API untuk mitra terverifikasi yang memiliki koordinat.
       </p>
 
       {/* CTA */}

@@ -1,11 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { BookOpen, Eye, FileText, PenLine, Plus, Search, Sparkles } from 'lucide-react'
+import { BookOpen, Eye, FileText, PenLine, Plus, Search, Sparkles, Trash2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import AdminBadge from '../../components/AdminBadge'
 import AdminPageHeading from '../../components/AdminPageHeading'
 import AdminStatCard from '../../components/AdminStatCard'
-import { educationArticles } from '../../data/adminData'
+import { apiRequest } from '../../utils/apiClient'
+
+const EMPTY_ARTICLE = {
+  title: '',
+  category: '',
+  description: '',
+  content: '',
+  tag: '',
+  read: '5 menit',
+  excerpt: '',
+  readers: '0 dibaca',
+  author: '',
+  status: 'Draft',
+  image: '',
+}
 
 function getReaderCount(value) {
   const match = value.match(/[\d,.]+/)
@@ -23,9 +37,46 @@ function formatReaderCount(value) {
 
 export default function AdminEdukasiPage() {
   const { isAdmin } = useAuth()
+  const [educationArticles, setEducationArticles] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [form, setForm] = useState(null)
+  const [editingId, setEditingId] = useState(null)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('Semua')
   const [categoryFilter, setCategoryFilter] = useState('Semua Kategori')
+
+  const loadArticles = async () => {
+    setLoading(true)
+    try {
+      setEducationArticles(await apiRequest('/api/education/admin'))
+      setError('')
+    } catch (loadError) {
+      setError(loadError.message || 'Artikel gagal dimuat dari server.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!isAdmin) return undefined
+    let active = true
+    apiRequest('/api/education/admin')
+      .then((result) => {
+        if (active) {
+          setEducationArticles(result)
+          setError('')
+        }
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || 'Artikel gagal dimuat dari server.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [isAdmin])
 
   const categories = ['Semua Kategori', ...new Set(educationArticles.map((article) => article.category))]
   const filteredArticles = useMemo(() => {
@@ -41,13 +92,58 @@ export default function AdminEdukasiPage() {
         article.description.toLowerCase().includes(searchTerm)
       return matchesStatus && matchesCategory && matchesSearch
     })
-  }, [categoryFilter, query, statusFilter])
+  }, [categoryFilter, educationArticles, query, statusFilter])
 
   const publishedArticles = educationArticles.filter((article) => article.status === 'Terbit')
   const totalReaders = publishedArticles.reduce((total, article) => total + getReaderCount(article.readers), 0)
   const draftCount = educationArticles.filter((article) => article.status === 'Draft').length
 
   if (!isAdmin) return <Navigate to="/" replace />
+
+  const saveArticle = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      await apiRequest(editingId ? `/api/education/${editingId}` : '/api/education', {
+        method: editingId ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          ...form,
+          excerpt: form.excerpt || form.description,
+          tag: form.tag || form.category,
+        }),
+      })
+      setForm(null)
+      setEditingId(null)
+      await loadArticles()
+    } catch (saveError) {
+      setError(saveError.message || 'Artikel gagal disimpan.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const changeStatus = async (article) => {
+    try {
+      await apiRequest(`/api/education/${article.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: article.status === 'Terbit' ? 'Draft' : 'Terbit' }),
+      })
+      await loadArticles()
+    } catch (updateError) {
+      setError(updateError.message || 'Status artikel gagal diubah.')
+    }
+  }
+
+  const deleteArticle = async (article) => {
+    if (!window.confirm(`Hapus artikel "${article.title}" dari MongoDB?`)) return
+    try {
+      await apiRequest(`/api/education/${article.id}`, { method: 'DELETE' })
+      await loadArticles()
+    } catch (deleteError) {
+      setError(deleteError.message || 'Artikel gagal dihapus.')
+    }
+  }
 
   return (
     <div className="space-y-3.5">
@@ -58,9 +154,8 @@ export default function AdminEdukasiPage() {
         action={
           <button
             type="button"
-            disabled
-            title="Pembuatan konten belum terhubung ke backend"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#14543d] px-3 py-2.5 text-[10px] font-bold text-white opacity-70"
+            onClick={() => { setEditingId(null); setForm({ ...EMPTY_ARTICLE }) }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#14543d] px-3 py-2.5 text-[10px] font-bold text-white"
           >
             <Plus className="h-3.5 w-3.5" />
             Tambah Konten
@@ -68,8 +163,31 @@ export default function AdminEdukasiPage() {
         }
       />
 
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700">{error}</p>}
+
+      {form && (
+        <form onSubmit={saveArticle} className="grid gap-3 rounded-xl border border-[#dce9df] bg-white p-4 sm:grid-cols-2">
+          <h2 className="text-sm font-bold text-[#264b37] sm:col-span-2">{editingId ? 'Edit Artikel' : 'Tambah Artikel'}</h2>
+          <input required minLength="3" maxLength="120" placeholder="Judul" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="rounded-lg border p-2 text-xs" />
+          <input required minLength="2" maxLength="60" placeholder="Kategori" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="rounded-lg border p-2 text-xs" />
+          <input required minLength="5" maxLength="300" placeholder="Deskripsi" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className="rounded-lg border p-2 text-xs sm:col-span-2" />
+          <textarea required minLength="10" maxLength="20000" rows="8" placeholder="Konten artikel" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} className="rounded-lg border p-2 text-xs sm:col-span-2" />
+          <input placeholder="Tag" value={form.tag} onChange={(event) => setForm({ ...form, tag: event.target.value })} className="rounded-lg border p-2 text-xs" />
+          <input placeholder="Durasi baca" value={form.read} onChange={(event) => setForm({ ...form, read: event.target.value })} className="rounded-lg border p-2 text-xs" />
+          <input placeholder="Penulis" value={form.author} onChange={(event) => setForm({ ...form, author: event.target.value })} className="rounded-lg border p-2 text-xs" />
+          <input placeholder="URL/path gambar" value={form.image} onChange={(event) => setForm({ ...form, image: event.target.value })} className="rounded-lg border p-2 text-xs" />
+          <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })} className="rounded-lg border p-2 text-xs">
+            <option>Draft</option><option>Terbit</option>
+          </select>
+          <div className="flex gap-2 sm:col-span-2">
+            <button disabled={saving} className="rounded-lg bg-[#14543d] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+            <button type="button" onClick={() => { setForm(null); setEditingId(null) }} className="rounded-lg border px-4 py-2 text-xs">Batal</button>
+          </div>
+        </form>
+      )}
+
       <section aria-label="Statistik artikel" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <AdminStatCard icon={FileText} value={educationArticles.length} label="Artikel pada data contoh" tone="green" progress={72} />
+        <AdminStatCard icon={FileText} value={educationArticles.length} label="Artikel di database" tone="green" progress={72} />
         <AdminStatCard icon={BookOpen} value={publishedArticles.length} label="Artikel Terbit" tone="lime" progress={84} />
         <AdminStatCard icon={PenLine} value={draftCount} label="Draft Artikel" tone="orange" progress={36} />
         <AdminStatCard icon={Eye} value={formatReaderCount(totalReaders)} label="Pembaca artikel terbit" tone="mint" progress={68} />
@@ -120,17 +238,15 @@ export default function AdminEdukasiPage() {
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <h2 className="text-[11px] font-bold text-[#264b37]">Koleksi Konten Edukasi</h2>
-          <p className="mt-0.5 text-[8px] text-[#87918a]">{filteredArticles.length} artikel ditampilkan · data tampilan contoh</p>
+          <p className="mt-0.5 text-[8px] text-[#87918a]">{filteredArticles.length} artikel ditampilkan</p>
         </div>
         <span className="inline-flex items-center gap-1 text-[8px] font-semibold text-[#87918a]">
           <Sparkles className="h-3 w-3 text-[#b9854d]" /> Urutkan: Terbaru
         </span>
       </div>
 
-      {/* BACKEND TODO:
-          Fetch CMS content, publication state, and reader analytics with loading and error states.
-      */}
       <section aria-label="Daftar artikel edukasi" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {loading && <p role="status" className="text-xs text-gray-500">Memuat artikel...</p>}
         {filteredArticles.map((article) => (
           <article key={article.id} className="overflow-hidden rounded-xl border border-[#e7ece7] bg-white shadow-[0_2px_8px_rgba(17,59,36,0.025)]">
             <div className="relative h-36 overflow-hidden bg-[#eff3ef] sm:h-40">
@@ -150,9 +266,6 @@ export default function AdminEdukasiPage() {
               <div className="mt-3 flex items-center justify-between border-t border-[#edf1ed] pt-2.5">
                 <span className="inline-flex items-center gap-1 text-[8px] text-[#7c8980]"><Eye className="h-3 w-3" /> {article.readers}</span>
                 <div className="flex gap-1.5">
-                  {/* BACKEND TODO:
-                      Connect preview, draft, publish, edit, delete, and thumbnail upload actions to the CMS and media storage.
-                  */}
                   <button
                     type="button"
                     disabled
@@ -163,11 +276,16 @@ export default function AdminEdukasiPage() {
                   </button>
                   <button
                     type="button"
-                    disabled
-                    title="Pengeditan konten belum terhubung ke backend"
-                    className="inline-flex items-center gap-1 rounded-md bg-[#edf5ef] px-2 py-1.5 text-[8px] font-semibold text-[#3d7650] opacity-70"
+                    onClick={() => { setEditingId(article.id); setForm({ ...EMPTY_ARTICLE, ...article }) }}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#edf5ef] px-2 py-1.5 text-[8px] font-semibold text-[#3d7650]"
                   >
                     <PenLine className="h-3 w-3" /> Edit
+                  </button>
+                  <button type="button" onClick={() => changeStatus(article)} className="rounded-md border px-2 py-1.5 text-[8px] font-semibold">
+                    {article.status === 'Terbit' ? 'Jadikan Draft' : 'Terbitkan'}
+                  </button>
+                  <button type="button" onClick={() => deleteArticle(article)} aria-label={`Hapus ${article.title}`} className="rounded-md border border-red-100 p-1.5 text-red-600">
+                    <Trash2 className="h-3 w-3" />
                   </button>
                 </div>
               </div>
@@ -181,9 +299,7 @@ export default function AdminEdukasiPage() {
         )}
       </section>
 
-      <p className="text-center text-[8px] text-[#9aa39d]">
-        Artikel ditampilkan sebagai data contoh dari konten lokal. Publikasi dan pengeditan memerlukan integrasi CMS/backend.
-      </p>
+      <p className="text-center text-[8px] text-[#9aa39d]">Artikel dan status publikasi tersimpan di CMS MongoDB.</p>
     </div>
   )
 }

@@ -1,16 +1,58 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
 import ProductCard from '../components/ProductCard'
-import { products, categories, sortOptions } from '../data/products'
+import { apiRequest } from '../utils/apiClient'
+
+const sortOptions = [
+  { value: 'popular', label: 'Paling Laris' },
+  { value: 'newest', label: 'Terbaru' },
+  { value: 'price-asc', label: 'Harga Terendah' },
+  { value: 'price-desc', label: 'Harga Tertinggi' },
+  { value: 'rating', label: 'Rating Tertinggi' },
+]
 
 export default function CatalogPage() {
   const { handleAddToCart } = useOutletContext() || {}
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Semua Produk')
   const [sortBy, setSortBy] = useState('popular')
+
+  useEffect(() => {
+    let active = true
+    const loadProducts = async () => {
+      try {
+        setLoading(true)
+        const firstPage = await apiRequest('/api/products?page=1&pageSize=100')
+        const remainingPages = await Promise.all(
+          Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
+            apiRequest(`/api/products?page=${index + 2}&pageSize=100`),
+          ),
+        )
+        if (active) {
+          setProducts([...(firstPage.items || []), ...remainingPages.flatMap((page) => page.items || [])])
+          setError('')
+        }
+      } catch (loadError) {
+        if (active) setError(loadError.message || 'Produk gagal dimuat dari server.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadProducts()
+    return () => { active = false }
+  }, [])
+
+  const categories = useMemo(
+    () => ['Semua Produk', ...new Set(products.map((product) => product.category).filter(Boolean))],
+    [products],
+  )
 
   const filtered = useMemo(() => {
     let list = [...products]
@@ -44,7 +86,7 @@ export default function CatalogPage() {
         list.sort((a, b) => b.reviews - a.reviews)
     }
     return list
-  }, [query, category, sortBy])
+  }, [products, query, category, sortBy])
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-16 pt-6 md:px-8 md:pt-8">
@@ -117,15 +159,17 @@ export default function CatalogPage() {
         ))}
       </div>
 
-      <p className="mt-6 text-xs text-gray-500">{filtered.length} produk ditemukan</p>
+      {loading && <p role="status" className="mt-6 text-sm text-gray-500">Memuat produk...</p>}
+      {error && <p role="alert" className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {!loading && !error && <p className="mt-6 text-xs text-gray-500">{filtered.length} produk ditemukan</p>}
 
       <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((p, i) => (
+        {!loading && !error && filtered.map((p, i) => (
           <ProductCard key={p.id} product={p} index={i} onAddToCart={handleAddToCart} />
         ))}
       </div>
 
-      {filtered.length === 0 && (
+      {!loading && !error && filtered.length === 0 && (
         <div className="mt-16 text-center text-sm text-gray-500">Tidak ada produk yang cocok.</div>
       )}
     </div>

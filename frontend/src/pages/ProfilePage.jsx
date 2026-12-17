@@ -6,12 +6,12 @@ import {
   UserRound, X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { products } from '../data/products'
+import { apiRequest } from '../utils/apiClient'
 import formatCurrency from '../utils/formatCurrency'
 
 const INITIAL_PROFILE = {
-  name: 'Pengunjung BumiKopyor',
-  email: 'pengunjung@example.com',
+  name: '',
+  email: '',
   phone: '',
   birthday: '',
   gender: '',
@@ -30,29 +30,6 @@ const EMPTY_ADDRESS = {
   note: '',
 }
 
-const SAMPLE_ADDRESSES = [
-  {
-    id: 'sample-address-1',
-    receiverName: 'Contoh Penerima',
-    phone: '081234567890',
-    province: 'Jawa Tengah',
-    regency: 'Kabupaten Pati',
-    district: 'Pati',
-    village: 'Pati Lor',
-    postalCode: '59111',
-    street: 'Contoh alamat pengiriman, No. 10',
-    note: 'Contoh catatan alamat',
-    isPrimary: true,
-  },
-]
-
-const SAMPLE_ORDERS = [
-  { id: 'BK-DEMO-20261209', date: '2026-12-09', status: 'awaiting', total: 90000, payment: 'Transfer bank (contoh)', lines: [{ productId: 1, quantity: 2 }] },
-  { id: 'BK-DEMO-20261203', date: '2026-12-03', status: 'shipped', total: 78000, payment: 'E-wallet (contoh)', lines: [{ productId: 6, quantity: 1 }, { productId: 3, quantity: 1 }] },
-  { id: 'BK-DEMO-20261127', date: '2026-11-27', status: 'completed', total: 58000, payment: 'Transfer bank (contoh)', lines: [{ productId: 2, quantity: 1 }] },
-  { id: 'BK-DEMO-20261120', date: '2026-11-20', status: 'cancelled', total: 45000, payment: 'Belum dibayar (contoh)', lines: [{ productId: 1, quantity: 1 }] },
-]
-
 const ORDER_FILTERS = [
   { id: 'all', label: 'Semua' },
   { id: 'awaiting', label: 'Menunggu Pembayaran' },
@@ -70,6 +47,54 @@ const ORDER_STATUS = {
   cancelled: { label: 'Dibatalkan', className: 'bg-red-50 text-red-700' },
 }
 
+function mapAddress(address) {
+  return {
+    id: address.id,
+    receiverName: address.recipient || '',
+    phone: address.phone || '',
+    province: address.province || '',
+    regency: address.regency || address.city || '',
+    district: address.district || '',
+    village: address.village || '',
+    postalCode: address.postalCode || '',
+    street: address.street || '',
+    note: address.note || '',
+    isPrimary: Boolean(address.isDefault),
+  }
+}
+
+function mapOrderStatus(status) {
+  switch ((status || '').toLowerCase()) {
+    case 'pending': return 'awaiting'
+    case 'settlement':
+    case 'capture':
+    case 'success':
+    case 'paid': return 'completed'
+    case 'expire':
+    case 'cancel':
+    case 'deny':
+    case 'failure': return 'cancelled'
+    default: return 'processing'
+  }
+}
+
+function mapOrder(order) {
+  return {
+    id: order.orderId,
+    date: order.transactionTime || order.createdAt,
+    status: mapOrderStatus(order.status),
+    total: order.amount,
+    payment: order.paymentType || 'Belum diketahui',
+    lines: (order.items || []).map((line) => ({
+      name: line.name,
+      image: line.image,
+      unit: line.unit,
+      unitPrice: line.unitPrice,
+      quantity: line.quantity,
+    })),
+  }
+}
+
 const tabs = [
   { id: 'personal', label: 'Informasi Pribadi', icon: UserRound },
   { id: 'addresses', label: 'Alamat Pengiriman', icon: MapPin },
@@ -78,7 +103,8 @@ const tabs = [
 ]
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(`${value}T00:00:00`))
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Tanggal tidak tersedia' : new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(date)
 }
 
 function Field({ label, children, className = '' }) {
@@ -95,7 +121,7 @@ function inputClass(disabled = false) {
 }
 
 export default function ProfilePage() {
-  const { user, isAuthenticated, logout } = useAuth()
+  const { user, isAuthenticated, isAuthLoading, logout } = useAuth()
   const navigate = useNavigate()
   const initialProfile = useMemo(() => ({
     ...INITIAL_PROFILE,
@@ -106,9 +132,11 @@ export default function ProfilePage() {
   const [draft, setDraft] = useState(initialProfile)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [loadedEmail, setLoadedEmail] = useState('')
   const [notice, setNotice] = useState('')
   const [activeTab, setActiveTab] = useState('personal')
-  const [addresses, setAddresses] = useState(SAMPLE_ADDRESSES)
+  const [addresses, setAddresses] = useState([])
+  const [orders, setOrders] = useState([])
   const [addressDraft, setAddressDraft] = useState(null)
   const [editingAddressId, setEditingAddressId] = useState(null)
   const [orderFilter, setOrderFilter] = useState('all')
@@ -116,22 +144,57 @@ export default function ProfilePage() {
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' })
   const [showPasswords, setShowPasswords] = useState(false)
 
-  // BACKEND TODO:
-  // Retrieve authenticated user profile from the user API.
-  // Update user profile information in the database.
-  // Upload and store user profile images.
-  // Retrieve user's saved shipping addresses.
-  // Create, update, and delete shipping addresses.
-  // Retrieve authenticated user's order history.
-  // Connect password changes to the secure authentication API.
-
   useEffect(() => {
     if (draft.photoUrl.startsWith('blob:')) {
       return () => URL.revokeObjectURL(draft.photoUrl)
     }
   }, [draft.photoUrl])
 
-  const filteredOrders = SAMPLE_ORDERS.filter((order) => orderFilter === 'all' || order.status === orderFilter)
+  useEffect(() => {
+    if (isAuthLoading) return
+    let active = true
+    if (!isAuthenticated) return () => { active = false }
+    Promise.all([
+      apiRequest('/api/auth/profile')
+        .then((result) => {
+          if (!active) return
+          const nextProfile = {
+            ...INITIAL_PROFILE,
+            name: result.name || user?.name || '',
+            email: result.email || user?.email || '',
+            phone: result.phone || '',
+            birthday: result.birthday || '',
+            gender: result.gender || '',
+            photoUrl: result.avatarUrl || '',
+            city: result.city || '',
+            bio: result.bio || '',
+          }
+          setProfile(nextProfile)
+          setDraft(nextProfile)
+          setAddresses((result.addresses || []).map(mapAddress))
+        })
+        .catch((loadError) => {
+          if (active) setNotice(loadError.message || 'Profil gagal dimuat dari server.')
+        }),
+      apiRequest('/api/payments/my-orders')
+        .then((result) => {
+          if (active) setOrders(result.map(mapOrder))
+        })
+        .catch((loadError) => {
+          if (active) setNotice(loadError.message || 'Riwayat pesanan gagal dimuat dari server.')
+        }),
+    ]).finally(() => {
+      if (active) setLoadedEmail(user?.email || '')
+    })
+    return () => { active = false }
+  }, [isAuthenticated, isAuthLoading, user?.email, user?.name])
+
+  const profileLoading = isAuthLoading || (isAuthenticated && loadedEmail !== (user?.email || ''))
+  const displayProfile = isAuthenticated ? profile : initialProfile
+  const visibleAddresses = isAuthenticated ? addresses : []
+  const filteredOrders = isAuthenticated
+    ? orders.filter((order) => orderFilter === 'all' || order.status === orderFilter)
+    : []
 
   const updateDraft = (event) => {
     const { name, value } = event.target
@@ -169,60 +232,173 @@ export default function ProfilePage() {
 
   const handleProfileSave = async (event) => {
     event.preventDefault()
+    if (!isAuthenticated) {
+      setNotice('Masuk ke akun terlebih dahulu untuk menyimpan perubahan profil.')
+      return
+    }
     if (!/^[+0-9()\s-]{8,20}$/.test(draft.phone)) {
       setNotice('Masukkan nomor telepon yang valid (8–20 karakter).')
       return
     }
     setSaving(true)
     setNotice('')
-    await new Promise((resolve) => window.setTimeout(resolve, 450))
-    setProfile(draft)
-    setEditing(false)
-    setSaving(false)
-    setNotice('Perubahan tersimpan di pratinjau ini saja. Profil belum terhubung ke server.')
+    try {
+      const avatarUrl = draft.photoUrl.startsWith('blob:') ? profile.photoUrl : draft.photoUrl
+      const result = await apiRequest('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: draft.name,
+          phone: draft.phone,
+          city: profile.city || '',
+          birthday: draft.birthday,
+          gender: draft.gender,
+          bio: profile.bio || '',
+          avatarUrl,
+          addresses: addresses.map((address) => ({
+            id: address.id,
+            label: 'Pengiriman',
+            recipient: address.receiverName,
+            phone: address.phone,
+            street: address.street,
+            city: address.regency,
+            province: address.province,
+            regency: address.regency,
+            district: address.district,
+            village: address.village,
+            postalCode: address.postalCode,
+            note: address.note,
+            isDefault: address.isPrimary,
+          })),
+        }),
+      })
+      const savedProfile = { ...draft, photoUrl: result.avatarUrl || avatarUrl }
+      setProfile(savedProfile)
+      setDraft(savedProfile)
+      setAddresses((result.addresses || []).map(mapAddress))
+      setEditing(false)
+      setNotice(draft.photoUrl.startsWith('blob:')
+        ? 'Profil tersimpan. Foto yang baru dipilih hanya pratinjau lokal dan belum diunggah.'
+        : 'Perubahan profil berhasil disimpan.')
+    } catch (saveError) {
+      setNotice(saveError.message || 'Profil gagal disimpan.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const openNewAddress = () => {
+    if (!isAuthenticated) {
+      setNotice('Masuk ke akun terlebih dahulu untuk menambahkan alamat.')
+      return
+    }
     setEditingAddressId(null)
     setAddressDraft({ ...EMPTY_ADDRESS })
   }
 
   const openEditAddress = (address) => {
+    if (!isAuthenticated) {
+      setNotice('Masuk ke akun terlebih dahulu untuk mengubah alamat.')
+      return
+    }
     setEditingAddressId(address.id)
     setAddressDraft({ ...address })
   }
 
-  const handleAddressSubmit = (event) => {
-    event.preventDefault()
-    if (editingAddressId) {
-      setAddresses((current) => current.map((address) => (
-        address.id === editingAddressId ? { ...addressDraft, id: editingAddressId } : address
-      )))
-    } else {
-      const newAddress = { ...addressDraft, id: `address-${Date.now()}`, isPrimary: addresses.length === 0 }
-      setAddresses((current) => [...current, newAddress])
-    }
-    setAddressDraft(null)
-    setNotice('Alamat diperbarui pada pratinjau ini saja; belum tersimpan ke server.')
-  }
-
-  const makePrimary = (id) => {
-    setAddresses((current) => current.map((address) => ({ ...address, isPrimary: address.id === id })))
-    setNotice('Alamat utama diperbarui pada pratinjau ini saja.')
-  }
-
-  const removeAddress = (address) => {
-    if (!window.confirm(`Hapus alamat untuk ${address.receiverName}?`)) return
-    setAddresses((current) => {
-      const remaining = current.filter((item) => item.id !== address.id)
-      if (!address.isPrimary || remaining.length === 0) return remaining
-      return remaining.map((item, index) => ({ ...item, isPrimary: index === 0 }))
+  const saveAccountAddresses = async (nextAddresses) => {
+    const result = await apiRequest('/api/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: profile.name,
+        phone: profile.phone,
+        city: profile.city || '',
+        birthday: profile.birthday,
+        gender: profile.gender,
+        bio: profile.bio || '',
+        avatarUrl: profile.photoUrl.startsWith('blob:') ? '' : profile.photoUrl,
+        addresses: nextAddresses.map((address) => ({
+          id: address.id,
+          label: 'Pengiriman',
+          recipient: address.receiverName,
+          phone: address.phone,
+          street: address.street,
+          city: address.regency,
+          province: address.province,
+          regency: address.regency,
+          district: address.district,
+          village: address.village,
+          postalCode: address.postalCode,
+          note: address.note,
+          isDefault: Boolean(address.isPrimary),
+        })),
+      }),
     })
-    setNotice('Alamat dihapus dari pratinjau ini.')
+    setAddresses((result.addresses || []).map(mapAddress))
   }
 
-  const handlePasswordSubmit = (event) => {
+  const handleAddressSubmit = async (event) => {
     event.preventDefault()
+    if (!isAuthenticated) {
+      setNotice('Masuk ke akun terlebih dahulu untuk menyimpan alamat.')
+      return
+    }
+    const nextAddresses = editingAddressId
+      ? addresses.map((address) => address.id === editingAddressId
+        ? { ...addressDraft, id: editingAddressId }
+        : address)
+      : [...addresses.map((address) => ({ ...address, isPrimary: false })), {
+        ...addressDraft,
+        id: window.crypto?.randomUUID?.() || `address-${Date.now()}`,
+        isPrimary: addresses.length === 0,
+      }]
+    setSaving(true)
+    try {
+      await saveAccountAddresses(nextAddresses)
+      setAddressDraft(null)
+      setNotice('Alamat berhasil disimpan.')
+    } catch (saveError) {
+      setNotice(saveError.message || 'Alamat gagal disimpan.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const makePrimary = async (id) => {
+    if (!isAuthenticated) {
+      setNotice('Masuk ke akun terlebih dahulu.')
+      return
+    }
+    setSaving(true)
+    try {
+      await saveAccountAddresses(addresses.map((address) => ({ ...address, isPrimary: address.id === id })))
+      setNotice('Alamat utama berhasil diperbarui.')
+    } catch (saveError) {
+      setNotice(saveError.message || 'Alamat utama gagal diperbarui.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeAddress = async (address) => {
+    if (!window.confirm(`Hapus alamat untuk ${address.receiverName}?`)) return
+    const remaining = addresses.filter((item) => item.id !== address.id)
+    if (address.isPrimary && remaining.length > 0) remaining[0].isPrimary = true
+    setSaving(true)
+    try {
+      await saveAccountAddresses(remaining)
+      setNotice('Alamat berhasil dihapus.')
+    } catch (saveError) {
+      setNotice(saveError.message || 'Alamat gagal dihapus.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handlePasswordSubmit = async (event) => {
+    event.preventDefault()
+    if (!isAuthenticated) {
+      setNotice('Masuk ke akun terlebih dahulu untuk mengubah kata sandi.')
+      return
+    }
     if (passwords.next.length < 8) {
       setNotice('Kata sandi baru harus terdiri dari minimal 8 karakter.')
       return
@@ -231,15 +407,28 @@ export default function ProfilePage() {
       setNotice('Konfirmasi kata sandi baru belum cocok.')
       return
     }
-    setNotice('Validasi berhasil, tetapi kata sandi belum diubah karena layanan akun belum terhubung.')
-    setPasswords({ current: '', next: '', confirm: '' })
+    setSaving(true)
+    try {
+      const result = await apiRequest('/api/auth/password', {
+        method: 'PUT',
+        body: JSON.stringify({ currentPassword: passwords.current, newPassword: passwords.next }),
+      })
+      setNotice(result.message || 'Kata sandi berhasil diperbarui.')
+      setPasswords({ current: '', next: '', confirm: '' })
+    } catch (saveError) {
+      setNotice(saveError.message || 'Kata sandi gagal diperbarui.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleLogout = () => {
-    // BACKEND TODO:
-    // Implement server-side session invalidation during logout.
-    logout()
-    navigate('/login', { replace: true })
+  const handleLogout = async () => {
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (logoutError) {
+      setNotice(logoutError.message || 'Logout gagal.')
+    }
   }
 
   return (
@@ -253,18 +442,18 @@ export default function ProfilePage() {
       <header className="rounded-3xl border border-[#e7ece7] bg-white p-5 shadow-sm sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EBF3EE] text-[#14452B] ring-4 ring-[#F3F7F4]">
-            {profile.photoUrl ? <img src={profile.photoUrl} alt={`Foto profil ${profile.name}`} className="h-full w-full object-cover" /> : <CircleUserRound className="h-10 w-10" />}
+            {displayProfile.photoUrl ? <img src={displayProfile.photoUrl} alt={`Foto profil ${displayProfile.name}`} className="h-full w-full object-cover" /> : <CircleUserRound className="h-10 w-10" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-[#113B24]">{profile.name}</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-[#113B24]">{displayProfile.name || 'Profil Pengguna'}</h1>
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-800">
-                <Clock3 className="h-3 w-3" /> Pratinjau frontend
+                <Clock3 className="h-3 w-3" /> {profileLoading ? 'Memuat akun' : isAuthenticated ? 'Data akun' : 'Belum masuk'}
               </span>
             </div>
-            <p className="mt-1 break-all text-sm text-gray-500">{profile.email}</p>
+            <p className="mt-1 break-all text-sm text-gray-500">{displayProfile.email}</p>
             <p className="mt-1 text-xs text-gray-500">
-              {isAuthenticated ? 'Sesi demo lokal aktif' : 'Belum masuk'} · Data contoh tidak berasal dari database.
+              {isAuthenticated ? 'Profil dan riwayat dimuat dari backend.' : 'Masuk untuk melihat dan mengelola data akun.'}
             </p>
           </div>
           <Link to="/produk" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#14452B]/20 px-4 text-xs font-semibold text-[#14452B] transition hover:bg-[#F3F7F4]">
@@ -296,7 +485,7 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-[#113B24]">Informasi Pribadi</h2>
-                  <p className="mt-1 text-xs text-gray-500">Kelola informasi dasar pada pratinjau akun ini.</p>
+                  <p className="mt-1 text-xs text-gray-500">Kelola informasi dasar yang tersimpan di akun.</p>
                 </div>
                 {!editing && <button type="button" onClick={beginEditing} className="min-h-10 rounded-xl bg-[#14452B] px-4 text-xs font-semibold text-white transition hover:bg-[#113B24]">Edit Profil</button>}
               </div>
@@ -318,11 +507,11 @@ export default function ProfilePage() {
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Nama lengkap">
-                    <input className={inputClass(!editing)} name="name" value={editing ? draft.name : profile.name} onChange={updateDraft} required minLength={2} maxLength={100} readOnly={!editing} autoComplete="name" />
+                    <input className={inputClass(!editing)} name="name" value={editing ? draft.name : displayProfile.name} onChange={updateDraft} required minLength={2} maxLength={100} readOnly={!editing} autoComplete="name" />
                   </Field>
                   <Field label="Email">
-                    <input className={inputClass(!editing)} type="email" name="email" value={editing ? draft.email : profile.email} onChange={updateDraft} required readOnly={!editing} autoComplete="email" aria-describedby="email-note" />
-                    <span id="email-note" className="mt-1 block text-[10px] font-normal text-gray-500">Perubahan email hanya tersimpan pada pratinjau ini.</span>
+                    <input className={inputClass(true)} type="email" name="email" value={displayProfile.email} readOnly autoComplete="email" aria-describedby="email-note" />
+                    <span id="email-note" className="mt-1 block text-[10px] font-normal text-gray-500">Email akun tidak dapat diubah dari halaman ini.</span>
                   </Field>
                   <Field label="Nomor telepon">
                     <input className={inputClass(!editing)} type="tel" name="phone" value={editing ? draft.phone : profile.phone} onChange={updateDraft} required readOnly={!editing} autoComplete="tel" placeholder={editing ? 'Contoh: 081234567890' : 'Belum diisi'} />
@@ -356,7 +545,7 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-[#113B24]">Alamat Pengiriman</h2>
-                  <p className="mt-1 text-xs text-gray-500">Alamat contoh dan perubahan tersimpan sementara di halaman ini.</p>
+                  <p className="mt-1 text-xs text-gray-500">Alamat pengiriman tersimpan pada akun kamu.</p>
                 </div>
                 {!addressDraft && <button type="button" onClick={openNewAddress} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#14452B] px-4 text-xs font-semibold text-white hover:bg-[#113B24]"><Plus className="h-4 w-4" /> Tambah Alamat</button>}
               </div>
@@ -380,14 +569,14 @@ export default function ProfilePage() {
                   </div>
                   <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button type="button" onClick={() => setAddressDraft(null)} className="min-h-10 rounded-xl border border-gray-200 px-4 text-xs font-semibold text-gray-600 hover:bg-white">Batalkan</button>
-                    <button type="submit" className="min-h-10 rounded-xl bg-[#14452B] px-4 text-xs font-semibold text-white hover:bg-[#113B24]">Simpan Alamat</button>
+                    <button type="submit" disabled={saving} className="min-h-10 rounded-xl bg-[#14452B] px-4 text-xs font-semibold text-white hover:bg-[#113B24] disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Alamat'}</button>
                   </div>
                 </form>
               )}
 
               <div className="mt-5 space-y-3">
-                {addresses.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-500">Belum ada alamat pengiriman.</p>}
-                {addresses.map((address) => (
+                {visibleAddresses.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-500">{isAuthenticated ? 'Belum ada alamat pengiriman.' : 'Masuk untuk melihat alamat tersimpan.'}</p>}
+                {visibleAddresses.map((address) => (
                   <article key={address.id} className="rounded-2xl border border-gray-100 p-4 sm:p-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
@@ -416,9 +605,9 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-[#113B24]">Riwayat Pesanan</h2>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500">Seluruh pesanan di bawah adalah data contoh, bukan transaksi atau status dari database.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-gray-500">Riwayat transaksi dan status pembayaran dari backend.</p>
                 </div>
-                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-800">Data contoh</span>
+                <span className="rounded-full bg-[#EBF3EE] px-2.5 py-1 text-[10px] font-semibold text-[#14452B]">Data akun</span>
               </div>
               <div className="scrollbar-none mt-5 flex gap-2 overflow-x-auto pb-2">
                 {ORDER_FILTERS.map((filter) => (
@@ -428,6 +617,7 @@ export default function ProfilePage() {
                 ))}
               </div>
               <div className="mt-2 space-y-3">
+                {profileLoading && <p role="status" className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">Memuat riwayat pesanan...</p>}
                 {filteredOrders.map((order) => {
                   const status = ORDER_STATUS[order.status]
                   const expanded = expandedOrderId === order.id
@@ -441,17 +631,15 @@ export default function ProfilePage() {
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${status.className}`}>{status.label}</span>
                       </div>
                       <div className="mt-3 space-y-3">
-                        {order.lines.map((line) => {
-                          const product = products.find((item) => item.id === line.productId)
-                          if (!product) return null
+                        {order.lines.map((line, index) => {
                           return (
-                            <div key={product.id} className="flex min-w-0 items-center gap-3">
+                            <div key={`${order.id}-${index}`} className="flex min-w-0 items-center gap-3">
                               <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F3F5F1]">
-                                <img src={product.image} alt="" className="h-full w-full object-cover" />
+                                {line.image && <img src={line.image} alt="" className="h-full w-full object-cover" />}
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="line-clamp-2 text-xs font-semibold text-gray-800">{product.name}</p>
-                                <p className="mt-1 text-[11px] text-gray-500">{line.quantity} produk · {formatCurrency(product.price)}{product.unit}</p>
+                                <p className="line-clamp-2 text-xs font-semibold text-gray-800">{line.name}</p>
+                                <p className="mt-1 text-[11px] text-gray-500">{line.quantity} produk · {formatCurrency(line.unitPrice)}{line.unit}</p>
                               </div>
                             </div>
                           )
@@ -463,11 +651,11 @@ export default function ProfilePage() {
                           {expanded ? 'Tutup Detail' : 'Lihat Detail'}
                         </button>
                       </div>
-                      {expanded && <div className="mt-3 rounded-xl bg-[#F7F9F6] p-3 text-xs text-gray-600"><p>Metode pembayaran: {order.payment}</p><p className="mt-1">Status dan rincian ini hanya contoh tampilan frontend.</p></div>}
+                      {expanded && <div className="mt-3 rounded-xl bg-[#F7F9F6] p-3 text-xs text-gray-600"><p>Metode pembayaran: {order.payment}</p><p className="mt-1">Status diambil dari transaksi backend.</p></div>}
                     </article>
                   )
                 })}
-                {filteredOrders.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-500">Belum ada pesanan pada kategori ini.</p>}
+                {!profileLoading && filteredOrders.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-500">{isAuthenticated ? 'Belum ada pesanan pada kategori ini.' : 'Masuk untuk melihat riwayat pesanan.'}</p>}
               </div>
               <p className="mt-4 flex items-center gap-2 text-[11px] leading-relaxed text-gray-500"><Truck className="h-4 w-4 shrink-0" />Informasi pelacakan akan tersedia setelah terhubung dengan layanan pesanan dan logistik.</p>
             </section>
@@ -510,7 +698,7 @@ export default function ProfilePage() {
 
               <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm sm:p-7">
                 <h2 className="text-base font-bold text-gray-900">Keluar dari Akun</h2>
-                <p className="mt-1 text-xs leading-relaxed text-gray-500">Keluar akan menghapus status sesi demo dari state aplikasi saat ini.</p>
+                <p className="mt-1 text-xs leading-relaxed text-gray-500">Keluar akan menghapus cookie sesi autentikasi dari backend.</p>
                 <button type="button" onClick={handleLogout} disabled={!isAuthenticated} className="mt-4 min-h-10 rounded-xl border border-red-200 px-4 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50">
                   Keluar dari Akun
                 </button>
@@ -518,7 +706,7 @@ export default function ProfilePage() {
 
               <div className="rounded-2xl border border-[#e7ece7] bg-white p-5 sm:p-6">
                 <p className="text-xs font-bold text-[#113B24]">Informasi privasi</p>
-                <p className="mt-1 text-xs leading-relaxed text-gray-500">Jangan masukkan kredensial sensitif pada pratinjau frontend. Pelajari <Link to="/kebijakan-privasi" className="font-semibold text-[#14452B] underline underline-offset-2">Kebijakan Privasi</Link>.</p>
+                <p className="mt-1 text-xs leading-relaxed text-gray-500">Kredensial tidak disimpan oleh halaman profil ini. Pelajari <Link to="/kebijakan-privasi" className="font-semibold text-[#14452B] underline underline-offset-2">Kebijakan Privasi</Link>.</p>
               </div>
             </section>
           )}

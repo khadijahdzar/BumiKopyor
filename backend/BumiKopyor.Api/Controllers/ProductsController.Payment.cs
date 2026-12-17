@@ -1,16 +1,19 @@
 // backend/BumiKopyor.Api/Controllers/ProductsController.Payment.cs
 using BumiKopyor.Api.Models;
+using BumiKopyor.Api.Services;
 using MongoDB.Driver;
 
 namespace BumiKopyor.Api.Controllers;
 
 public partial class ProductsController
 {
-    public static Product? FindProductForCheckout(int id)
+    public static Product? FindProductForCheckout(
+        MongoDbContext dbContext,
+        int id)
     {
-        Product? existingProduct = _staticProducts != null
-            ? _staticProducts.Find(p => p.Id == id).FirstOrDefault()
-            : SeedProducts.FirstOrDefault(p => p.Id == id);
+        Product? existingProduct = dbContext.Products
+            .Find(p => p.Id == id)
+            .FirstOrDefault();
 
         if (existingProduct == null)
         {

@@ -14,9 +14,21 @@ public class Partner
 
     public string Location { get; set; } = string.Empty;
 
+    public string Address { get; set; } = string.Empty;
+
     public string Land { get; set; } = string.Empty;
 
     public string Trees { get; set; } = string.Empty;
+
+    public string Phone { get; set; } = string.Empty;
+
+    public string Focus { get; set; } = string.Empty;
+
+    public double? Latitude { get; set; }
+
+    public double? Longitude { get; set; }
+
+    public List<string> Tags { get; set; } = [];
 
     public string Registered { get; set; } = string.Empty;
 

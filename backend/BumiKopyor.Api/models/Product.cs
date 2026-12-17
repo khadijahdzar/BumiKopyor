@@ -12,6 +12,8 @@ public class Product
     public string Description { get; set; } = string.Empty;
 
     public decimal Price { get; set; }
+    public int Stock { get; set; }
+    public int Sold { get; set; }
     public string PriceLabel { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
     public string UnitDetail { get; set; } = string.Empty;

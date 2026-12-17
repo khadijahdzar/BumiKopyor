@@ -1,29 +1,60 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, Link, Navigate, useOutletContext, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeft, Star, MapPin, ShoppingCart, Shield, Truck, Leaf, Minus, Plus } from 'lucide-react'
-import { products } from '../data/products'
 import ProductCard from '../components/ProductCard'
 import formatCurrency from '../utils/formatCurrency'
+import { apiRequest } from '../utils/apiClient'
 
 export default function ProductDetailPage() {
   const { id } = useParams()
-  const product = products.find((item) => String(item.id) === String(id))
+  const [product, setProduct] = useState(null)
+  const [related, setRelated] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  if (!product) {
-    return <Navigate to="/produk" replace />
+  useEffect(() => {
+    let active = true
+    const loadProduct = async () => {
+      try {
+        setLoading(true)
+        const result = await apiRequest(`/api/products/${id}`)
+        const relatedResult = await apiRequest(
+          `/api/products?page=1&pageSize=100&category=${encodeURIComponent(result.category || '')}`,
+        )
+        if (active) {
+          setProduct(result)
+          setRelated((relatedResult.items || []).filter((item) => String(item.id) !== String(result.id)).slice(0, 3))
+          setError('')
+        }
+      } catch (loadError) {
+        if (active) {
+          setProduct(null)
+          setError(loadError.message || 'Produk gagal dimuat dari server.')
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    loadProduct()
+    return () => { active = false }
+  }, [id])
+
+  if (loading) {
+    return <div role="status" className="mx-auto max-w-7xl px-5 py-10 text-sm text-gray-500">Memuat produk...</div>
   }
+  if (error) {
+    return <div role="alert" className="mx-auto max-w-7xl px-5 py-10 text-sm text-red-700">{error}</div>
+  }
+  if (!product) return <Navigate to="/produk" replace />
 
-  return <ProductDetailContent key={product.id} product={product} />
+  return <ProductDetailContent key={product.id} product={product} related={related} />
 }
 
-function ProductDetailContent({ product }) {
+function ProductDetailContent({ product, related }) {
   const { handleAddToCart } = useOutletContext() || {}
   const navigate = useNavigate()
   const [quantity, setQuantity] = useState(1)
-  // BACKEND TODO:
-  // Fetch current stock, price, reviews, and authorized seller details for this product before allowing purchase.
-  const related = products.filter((item) => item.id !== product.id && item.category === product.category).slice(0, 3)
 
   const availability = product.stockStatus === 'preorder' ? 'Pre-order' : 'Tersedia'
 

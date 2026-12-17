@@ -1,35 +1,69 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { ClipboardList, CreditCard, PackageCheck, Search, Truck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import AdminBadge from '../../components/AdminBadge'
 import AdminPageHeading from '../../components/AdminPageHeading'
 import AdminStatCard from '../../components/AdminStatCard'
-import { dashboardOrders } from '../../data/adminData'
 import formatCurrency from '../../utils/formatCurrency'
+import { apiRequest } from '../../utils/apiClient'
 
-const ORDER_FILTERS = ['Semua', 'Perlu Dikemas', 'Menunggu Bayar', 'Dikirim', 'Selesai', 'Dibatalkan']
+const ORDER_FILTERS = ['Semua', 'Menunggu Bayar', 'Selesai', 'Dibatalkan', 'Ditolak']
+
+function statusLabel(status) {
+  return ({
+    pending: 'Menunggu Bayar',
+    settlement: 'Selesai',
+    capture: 'Selesai',
+    success: 'Selesai',
+    paid: 'Selesai',
+    expire: 'Dibatalkan',
+    cancel: 'Dibatalkan',
+    deny: 'Ditolak',
+    failure: 'Ditolak',
+  }[(status || '').toLowerCase()] || status || 'Tidak diketahui')
+}
 
 export default function AdminPesananPage() {
   const { isAdmin } = useAuth()
+  const [dashboardOrders, setDashboardOrders] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('Semua')
+
+  useEffect(() => {
+    let active = true
+    if (!isAdmin) return undefined
+
+    apiRequest('/api/payments/admin')
+      .then((orders) => {
+        if (active) setDashboardOrders(orders)
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || 'Pesanan gagal dimuat dari server.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [isAdmin])
 
   const filteredOrders = useMemo(() => {
     const searchTerm = query.trim().toLowerCase()
 
     return dashboardOrders.filter((order) => {
-      const matchesStatus = statusFilter === 'Semua' || order.status === statusFilter
+      const matchesStatus = statusFilter === 'Semua' || statusLabel(order.status) === statusFilter
       const matchesSearch =
         !searchTerm ||
-        order.id.toLowerCase().includes(searchTerm) ||
-        order.buyer.toLowerCase().includes(searchTerm) ||
-        order.item.toLowerCase().includes(searchTerm)
+        (order.orderId || '').toLowerCase().includes(searchTerm) ||
+        (order.customerEmail || '').toLowerCase().includes(searchTerm) ||
+        (order.items || []).some((item) => (item.name || '').toLowerCase().includes(searchTerm))
       return matchesStatus && matchesSearch
     })
-  }, [query, statusFilter])
+  }, [dashboardOrders, query, statusFilter])
 
-  const countByStatus = (status) => dashboardOrders.filter((order) => order.status === status).length
+  const countByStatus = (status) => dashboardOrders.filter((order) => statusLabel(order.status) === status).length
 
   if (!isAdmin) return <Navigate to="/" replace />
 
@@ -56,13 +90,11 @@ export default function AdminPesananPage() {
         }
       />
 
-      {/* BACKEND TODO:
-          Load authorized order, payment, fulfillment, courier, and tracking data with server-side pagination and error handling.
-      */}
+      {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-700">{error}</p>}
       <section aria-label="Statistik pesanan" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <AdminStatCard icon={ClipboardList} value={dashboardOrders.length} label="Pesanan dalam data contoh" tone="green" progress={72} />
-        <AdminStatCard icon={PackageCheck} value={countByStatus('Perlu Dikemas')} label="Perlu Dikemas" tone="orange" progress={42} />
-        <AdminStatCard icon={Truck} value={countByStatus('Dikirim')} label="Dalam Pengiriman" tone="mint" progress={58} />
+        <AdminStatCard icon={ClipboardList} value={dashboardOrders.length} label="Pesanan di database" tone="green" progress={72} />
+        <AdminStatCard icon={PackageCheck} value={countByStatus('Selesai')} label="Pembayaran Berhasil" tone="orange" progress={42} />
+        <AdminStatCard icon={Truck} value={countByStatus('Dibatalkan') + countByStatus('Ditolak')} label="Gagal / Dibatalkan" tone="mint" progress={58} />
         <AdminStatCard icon={CreditCard} value={countByStatus('Menunggu Bayar')} label="Menunggu Pembayaran" tone="lime" progress={34} />
       </section>
 
@@ -102,7 +134,7 @@ export default function AdminPesananPage() {
         <div className="flex items-center justify-between border-b border-[#edf1ed] px-3.5 py-3 sm:px-4">
           <div>
             <h2 className="text-[11px] font-bold text-[#264b37]">Daftar Pesanan</h2>
-            <p className="mt-0.5 text-[8px] text-[#87918a]">{filteredOrders.length} transaksi ditampilkan · data tampilan contoh</p>
+            <p className="mt-0.5 text-[8px] text-[#87918a]">{filteredOrders.length} transaksi ditampilkan</p>
           </div>
           <span className="rounded-full bg-[#f2f5f2] px-2 py-1 text-[8px] font-medium text-[#718078]">Terbaru</span>
         </div>
@@ -120,20 +152,21 @@ export default function AdminPesananPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eff2ef]">
+              {loading && <tr><td colSpan="7" className="px-4 py-10 text-center text-xs text-gray-500">Memuat pesanan...</td></tr>}
               {filteredOrders.map((order) => (
-                <tr key={order.id} className="text-[9px] text-[#59675e] transition hover:bg-[#fbfcfb]">
+                <tr key={order.orderId} className="text-[9px] text-[#59675e] transition hover:bg-[#fbfcfb]">
                   <td className="whitespace-nowrap px-3.5 py-2.5">
-                    <p className="font-bold text-[#28633d]">{order.id}</p>
-                    <p className="mt-0.5 text-[8px] text-[#89938d]">{order.date}</p>
+                    <p className="font-bold text-[#28633d]">{order.orderId}</p>
+                    <p className="mt-0.5 text-[8px] text-[#89938d]">{new Date(order.createdAt).toLocaleString('id-ID')}</p>
                   </td>
                   <td className="px-3 py-2.5">
-                    <p className="max-w-[155px] truncate font-semibold text-[#344a3c]">{order.buyer}</p>
-                    <p className="mt-0.5 text-[8px] text-[#89938d]">{order.destination}</p>
+                    <p className="max-w-[155px] truncate font-semibold text-[#344a3c]">{order.customerName || order.customerEmail || '—'}</p>
+                    <p className="mt-0.5 text-[8px] text-[#89938d]">{[order.regency, order.province].filter(Boolean).join(', ') || '—'}</p>
                   </td>
-                  <td className="max-w-[180px] px-3 py-2.5">{order.item}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#344a3c]">{formatCurrency(order.total)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5">{order.courier}</td>
-                  <td className="px-3 py-2.5"><AdminBadge>{order.status}</AdminBadge></td>
+                  <td className="max-w-[180px] px-3 py-2.5">{(order.items || []).map((item) => `${item.quantity}× ${item.name}`).join(', ') || 'Rincian tidak tersedia'}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#344a3c]">{formatCurrency(order.amount)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{order.shippingId || '—'}</td>
+                  <td className="px-3 py-2.5"><AdminBadge>{statusLabel(order.status)}</AdminBadge></td>
                   <td className="px-3.5 py-2.5 text-right">
                     {/* BACKEND TODO:
                         Show order details and submit verified payment, cancellation, fulfillment, and shipment/tracking updates.
@@ -149,7 +182,7 @@ export default function AdminPesananPage() {
                   </td>
                 </tr>
               ))}
-              {filteredOrders.length === 0 && (
+              {!loading && filteredOrders.length === 0 && (
                 <tr>
                   <td colSpan="7" className="px-4 py-10 text-center text-xs text-[#87918a]">Pesanan tidak ditemukan.</td>
                 </tr>
@@ -158,7 +191,7 @@ export default function AdminPesananPage() {
           </table>
         </div>
         <div className="border-t border-[#edf1ed] px-3.5 py-2.5 text-[8px] text-[#89938d]">
-          Pembaruan status dan detail transaksi belum tersedia sebelum endpoint pesanan terhubung.
+          Status pembayaran mengikuti pembaruan dari Midtrans; pengiriman menampilkan pilihan yang tersimpan saat checkout.
         </div>
       </section>
     </div>

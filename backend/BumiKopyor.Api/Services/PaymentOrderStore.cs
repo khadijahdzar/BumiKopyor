@@ -12,7 +12,24 @@ public sealed record PaymentOrderRecord(
     string? PaymentType = null,
     string? TransactionTime = null,
     string? UserId = null,
-    string? CustomerEmail = null
+    string? CustomerEmail = null,
+    string? CustomerName = null,
+    string? ShippingId = null,
+    string? Street = null,
+    string? District = null,
+    string? Regency = null,
+    string? Province = null,
+    string? PostalCode = null,
+    List<PaymentOrderLine>? Items = null
+);
+
+public sealed record PaymentOrderLine(
+    int ProductId,
+    string Name,
+    decimal UnitPrice,
+    int Quantity,
+    string Unit,
+    string Image
 );
 
 public class PaymentOrderStore

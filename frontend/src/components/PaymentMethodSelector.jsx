@@ -20,19 +20,20 @@ const EWALLETS = [
   { id: 'shopeepay', name: 'ShopeePay' },
 ]
 
-function PaymentOption({ id, selected, title, description, icon: Icon, onSelect, children }) {
+function PaymentOption({ id, selected, title, description, icon: Icon, onSelect, children, disabled = false }) {
   return (
     <div
       className={`overflow-hidden rounded-2xl border transition ${
         selected ? 'border-[#14452B] bg-[#F3F8F4]' : 'border-gray-200 bg-white'
       }`}
     >
-      <label htmlFor={`payment-${id}`} className="flex cursor-pointer items-start gap-3 p-4">
+      <label htmlFor={`payment-${id}`} className={`flex items-start gap-3 p-4 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
         <input
           id={`payment-${id}`}
           name="payment-method"
           type="radio"
           checked={selected}
+          disabled={disabled}
           onChange={onSelect}
           className="mt-1 h-4 w-4 shrink-0 accent-[#14452B]"
         />
@@ -60,8 +61,6 @@ export default function PaymentMethodSelector({
   onSelectBank,
   selectedEWallet,
   onSelectEWallet,
-  codAvailability,
-  onCodAvailabilityChange,
   addressSummary,
 }) {
   return (
@@ -69,7 +68,7 @@ export default function PaymentMethodSelector({
       <div>
         <h2 className="text-sm font-bold text-gray-900">Metode Pembayaran</h2>
         <p className="mt-1 text-xs text-gray-500">
-          Pembayaran online disiapkan untuk Midtrans. Belum ada pembayaran yang diproses.
+          Pembayaran online diproses melalui Midtrans setelah backend membuat transaksi.
         </p>
       </div>
 
@@ -136,8 +135,7 @@ export default function PaymentMethodSelector({
             <div className="flex items-start gap-3 rounded-xl border border-dashed border-gray-300 bg-white p-3">
               <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-gray-400" aria-hidden="true" />
               <p className="text-xs leading-relaxed text-gray-600">
-                QR pembayaran akan tersedia setelah transaksi dibuat oleh backend. Tidak ada QR
-                transaksi pada pratinjau ini.
+                Instruksi dan QR pembayaran ditampilkan oleh halaman pembayaran Midtrans.
               </p>
             </div>
           </PaymentOption>
@@ -207,57 +205,15 @@ export default function PaymentMethodSelector({
           id="cod"
           selected={selectedPaymentMethod === 'cod'}
           title="Bayar di Tempat (COD)"
-          description="Tersedia hanya untuk area pengiriman yang mendukung"
+          description="Belum tersedia karena backend belum mengaktifkan layanan COD"
           icon={Truck}
-          onSelect={() => onSelectPaymentMethod('cod')}
+          disabled
         >
           <div className="space-y-3">
             <div className="rounded-xl bg-white p-3">
               <p className="text-xs font-semibold text-gray-800">Alamat pengiriman</p>
               <p className="mt-1 text-xs leading-relaxed text-gray-600">{addressSummary}</p>
             </div>
-
-            {codAvailability === 'available' ? (
-              <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-800">
-                Area ini ditandai tersedia dalam simulasi lokal. Pesanan COD tetap belum dapat
-                dibuat tanpa backend.
-              </p>
-            ) : codAvailability === 'unavailable' ? (
-              <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
-                Maaf, metode COD belum tersedia untuk alamat pengiriman ini. Silakan pilih metode
-                pembayaran online.
-              </p>
-            ) : (
-              <p role="status" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
-                Ketersediaan COD belum dapat dikonfirmasi untuk alamat ini. Silakan pilih metode
-                pembayaran online.
-              </p>
-            )}
-
-            <div className="rounded-xl border border-gray-100 bg-white px-3 py-2.5 text-xs text-gray-600">
-              <p>Pembayaran dilakukan saat pesanan diterima.</p>
-              <p className="mt-1">Biaya tambahan COD belum ditetapkan dan tidak termasuk dalam total.</p>
-            </div>
-
-            {import.meta.env.DEV && (
-              <label className="block rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-3 text-xs text-amber-950">
-                <span className="font-semibold">Simulasi ketersediaan COD (development)</span>
-                <select
-                  aria-label="Simulasi ketersediaan COD"
-                  value={codAvailability}
-                  onChange={(event) => onCodAvailabilityChange(event.target.value)}
-                  className="mt-2 block min-h-10 w-full rounded-lg border border-amber-200 bg-white px-3 text-gray-800"
-                >
-                  <option value="unverified">Belum diverifikasi</option>
-                  <option value="available">Tersedia — simulasi</option>
-                  <option value="unavailable">Tidak tersedia — simulasi</option>
-                </select>
-                <span className="mt-2 block leading-relaxed">
-                  Pilihan ini hanya untuk melihat UI; tidak memeriksa alamat nyata dan tidak membuat
-                  pesanan.
-                </span>
-              </label>
-            )}
           </div>
         </PaymentOption>
       </div>

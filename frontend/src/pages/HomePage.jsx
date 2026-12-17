@@ -1,9 +1,10 @@
 import { Link, useOutletContext } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { Star, ArrowRight, Leaf, Shield, Truck } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
 import ProductCard from '../components/ProductCard'
-import { products } from '../data/products'
+import { apiRequest } from '../utils/apiClient'
 
 const features = [
   { icon: Leaf, title: 'Langsung dari Petani', desc: 'Kopyor panen harian dari mitra terverifikasi di Pati.' },
@@ -13,7 +14,20 @@ const features = [
 
 export default function HomePage() {
   const { handleAddToCart } = useOutletContext() || {}
-  const featured = products.slice(0, 3)
+  const [featured, setFeatured] = useState([])
+  const [productsError, setProductsError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/products?page=1&pageSize=3&sortBy=popular')
+      .then((result) => {
+        if (active) setFeatured(result.items || [])
+      })
+      .catch((error) => {
+        if (active) setProductsError(error.message || 'Produk unggulan gagal dimuat.')
+      })
+    return () => { active = false }
+  }, [])
 
   return (
     <div>
@@ -139,6 +153,7 @@ export default function HomePage() {
               <ProductCard key={p.id} product={p} index={i} onAddToCart={handleAddToCart} />
             ))}
           </div>
+          {productsError && <p role="alert" className="mt-4 text-sm text-red-700">{productsError}</p>}
         </div>
       </section>
 

@@ -22,6 +22,9 @@ public class ProductWriteRequest
         ErrorMessage = "Harga produk harus lebih dari 0 dan maksimal 999999999.")]
     public decimal Price { get; set; }
 
+    [Range(0, 10000000, ErrorMessage = "Stok tidak boleh kurang dari 0.")]
+    public int Stock { get; set; }
+
     [Required(ErrorMessage = "Label harga wajib diisi.")]
     [RegularExpression(@".*\S.*", ErrorMessage = "Label harga tidak boleh hanya berisi spasi.")]
     [StringLength(100)]

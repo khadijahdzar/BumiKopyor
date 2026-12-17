@@ -1,10 +1,30 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { BookOpen, Clock, ChevronRight } from 'lucide-react'
 import WordReveal from '../components/WordReveal'
-import { educationArticles } from '../data/educationArticles'
+import { apiRequest } from '../utils/apiClient'
 
 export default function EdukasiPage() {
+  const [educationArticles, setEducationArticles] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/education')
+      .then((articles) => {
+        if (active) setEducationArticles(articles)
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || 'Artikel edukasi gagal dimuat.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
   return (
     <div className="mx-auto max-w-7xl px-5 pb-16 pt-6 md:px-8 md:pt-8">
       <div className="max-w-2xl">
@@ -19,7 +39,9 @@ export default function EdukasiPage() {
         </p>
       </div>
 
-      <div className="mt-10 grid gap-5 sm:grid-cols-2">
+      {loading && <p role="status" className="mt-8 text-sm text-gray-500">Memuat artikel...</p>}
+      {error && <p role="alert" className="mt-8 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {!loading && !error && <div className="mt-10 grid gap-5 sm:grid-cols-2">
         {educationArticles.map((a, i) => (
           <Link key={a.id} to={`/edukasi/${a.id}`}>
             <motion.article
@@ -47,7 +69,7 @@ export default function EdukasiPage() {
             </motion.article>
           </Link>
         ))}
-      </div>
+      </div>}
 
       <motion.div
         initial={{ opacity: 0 }}

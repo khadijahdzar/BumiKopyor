@@ -1,14 +1,32 @@
+import { useEffect, useState } from 'react'
 import { useParams, Link, Navigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeft, Clock, BookOpen } from 'lucide-react'
-import { educationArticles } from '../data/educationArticles'
+import { apiRequest } from '../utils/apiClient'
 
 export default function EdukasiDetailPage() {
   const { id } = useParams()
-  // BACKEND TODO:
-  // Fetch the published article by ID and record an idempotent read event for authenticated/anonymous analytics.
-  const article = educationArticles.find((a) => String(a.id) === String(id))
+  const [article, setArticle] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
+  useEffect(() => {
+    let active = true
+    apiRequest(`/api/education/${id}`)
+      .then((result) => {
+        if (active) setArticle(result)
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || 'Artikel gagal dimuat.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [id])
+
+  if (loading) return <div role="status" className="mx-auto max-w-3xl px-5 py-10 text-sm text-gray-500">Memuat artikel...</div>
+  if (error) return <div role="alert" className="mx-auto max-w-3xl px-5 py-10 text-sm text-red-700">{error}</div>
   if (!article) {
     return <Navigate to="/edukasi" replace />
   }

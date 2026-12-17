@@ -19,18 +19,47 @@ namespace BumiKopyor.Api.Controllers;
 [Route("api/[controller]")]
 public class PaymentsController : ControllerBase
 {
+    private static readonly (string Id, string Name, string Desc, long Price)[] ShippingOptions =
+    [
+        ("cold", "Rantai Dingin Khusus", "Penanganan khusus; jadwal dikonfirmasi dengan mitra.", 20000),
+        ("express", "Express Same-Day", "Opsi pengiriman cepat; waktu tiba dikonfirmasi kurir.", 35000),
+        ("pickup", "Ambil di Sentra / Pickup", "Pengambilan di sentra setelah jadwal dikonfirmasi.", 0)
+    ];
+
+    private const long ServiceFee = 1500;
+
     private readonly IConfiguration _configuration;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly PaymentOrderStore _orderStore;
+    private readonly MongoDbContext _dbContext;
 
     public PaymentsController(
         IConfiguration configuration,
         IHttpClientFactory httpClientFactory,
-        PaymentOrderStore orderStore)
+        PaymentOrderStore orderStore,
+        MongoDbContext dbContext)
     {
         _configuration = configuration;
         _httpClientFactory = httpClientFactory;
         _orderStore = orderStore;
+        _dbContext = dbContext;
+    }
+
+    [HttpGet("shipping-options")]
+    [AllowAnonymous]
+    public IActionResult GetShippingOptions()
+    {
+        return Ok(new
+        {
+            options = ShippingOptions.Select(option => new
+            {
+                id = option.Id,
+                name = option.Name,
+                desc = option.Desc,
+                price = option.Price
+            }),
+            serviceFee = ServiceFee
+        });
     }
 
     // POST: api/payments/create
@@ -76,6 +105,15 @@ public class PaymentsController : ControllerBase
             });
         }
 
+        string? frontendBaseUrl = _configuration["Frontend:BaseUrl"]?.TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(frontendBaseUrl))
+        {
+            return StatusCode(503, new
+            {
+                message = "Frontend:BaseUrl belum dikonfigurasi di backend."
+            });
+        }
+
         // COD belum dibuat karena belum ada layanan pengiriman/COD
         // yang memverifikasi ketersediaan alamat.
         if (string.Equals(
@@ -101,13 +139,14 @@ public class PaymentsController : ControllerBase
         }
 
         // Harga ongkir ditentukan oleh backend, bukan dikirim dari frontend.
-        long shippingCost = request.ShippingId.Trim().ToLowerInvariant() switch
-        {
-            "cold" => 20000,
-            "express" => 35000,
-            "pickup" => 0,
-            _ => -1
-        };
+        long shippingCost = ShippingOptions
+            .Where(option => string.Equals(
+                option.Id,
+                request.ShippingId.Trim(),
+                StringComparison.OrdinalIgnoreCase))
+            .Select(option => option.Price)
+            .DefaultIfEmpty(-1)
+            .First();
 
         if (shippingCost < 0)
         {
@@ -116,8 +155,6 @@ public class PaymentsController : ControllerBase
                 message = "Pilihan pengiriman tidak valid."
             });
         }
-
-        const long serviceFee = 1500;
 
         // Gabungkan item apabila ID produk yang sama dikirim beberapa kali.
         var quantities = new Dictionary<int, int>();
@@ -153,12 +190,14 @@ public class PaymentsController : ControllerBase
         }
 
         var itemDetails = new List<object>();
+        var orderLines = new List<PaymentOrderLine>();
 
         long productSubtotal = 0;
 
         foreach (var item in quantities)
         {
             var product = ProductsController.FindProductForCheckout(
+                _dbContext,
                 item.Key
             );
 
@@ -207,6 +246,14 @@ public class PaymentsController : ControllerBase
                 quantity = item.Value,
                 name = productName
             });
+            orderLines.Add(new PaymentOrderLine(
+                product.Id,
+                product.Name,
+                product.Price,
+                item.Value,
+                product.Unit,
+                product.Image
+            ));
         }
 
         long grandTotal;
@@ -214,7 +261,7 @@ public class PaymentsController : ControllerBase
         try
         {
             grandTotal = checked(
-                productSubtotal + shippingCost + serviceFee
+                productSubtotal + shippingCost + ServiceFee
             );
         }
         catch (OverflowException)
@@ -249,7 +296,7 @@ public class PaymentsController : ControllerBase
         itemDetails.Add(new
         {
             id = "SERVICE-FEE",
-            price = serviceFee,
+            price = ServiceFee,
             quantity = 1,
             name = "Biaya layanan"
         });
@@ -290,6 +337,11 @@ public class PaymentsController : ControllerBase
             credit_card = new
             {
                 secure = true
+            },
+
+            callbacks = new
+            {
+                finish = $"{frontendBaseUrl}/pembayaran/hasil?order_id={Uri.EscapeDataString(orderId)}"
             }
         };
 
@@ -384,7 +436,15 @@ public class PaymentsController : ControllerBase
                 "pending",
                 DateTimeOffset.UtcNow,
                 UserId: userId,
-                CustomerEmail: userEmail
+                CustomerEmail: userEmail,
+                CustomerName: request.Address.Name,
+                ShippingId: request.ShippingId,
+                Street: request.Address.Street,
+                District: request.Address.District,
+                Regency: request.Address.Regency,
+                Province: request.Address.Province,
+                PostalCode: request.Address.PostalCode,
+                Items: orderLines
             ));
 
             return Ok(new
