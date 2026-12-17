@@ -1,13 +1,41 @@
-import { Link, Navigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Shield, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import GoogleAuthButton from '../components/GoogleAuthButton'
 
 export default function AdminLoginPage() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, isAuthLoading, authError, signInWithGoogle } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [error, setError] = useState('')
+
+  if (isAuthLoading) {
+    return <div role="status" className="mx-auto max-w-2xl px-5 py-12 text-sm text-gray-500">Memeriksa sesi...</div>
+  }
 
   if (isAdmin) {
     return <Navigate to="/admin" replace />
   }
+
+  const handleGoogleAuth = async (credential) => {
+    setError('')
+    try {
+      const signedInUser = await signInWithGoogle(credential)
+      if (signedInUser.role !== 'admin') {
+        setError('Akun Google ini belum memiliki akses administrator.')
+        return false
+      }
+      const requestedPath = location.state?.from?.pathname
+      navigate(requestedPath?.startsWith('/admin') ? requestedPath : '/admin', { replace: true })
+      return true
+    } catch (authError) {
+      setError(authError.message || 'Login Google gagal. Silakan coba kembali.')
+      return false
+    }
+  }
+
+  const visibleError = error || authError
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center px-5 py-12 md:px-8">
@@ -18,14 +46,19 @@ export default function AdminLoginPage() {
         <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#28633d]">Akses khusus</p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#113B24]">Login Administrator</h1>
         <p className="mt-3 text-sm leading-relaxed text-gray-600">
-          Autentikasi administrator belum tersedia. Untuk mencegah pemilihan role dari browser, halaman ini tidak menyediakan login demo.
+          Masuk menggunakan akun Google yang telah diizinkan sebagai administrator.
         </p>
-        <p className="mt-3 text-xs leading-relaxed text-gray-500">
-          Akses admin perlu diverifikasi oleh backend melalui session/token dan role yang tervalidasi. Semua endpoint admin juga harus dilindungi di server.
+        <div className="mt-6">
+          <GoogleAuthButton label="Masuk dengan Google" onGoogleAuth={handleGoogleAuth} />
+        </div>
+        {visibleError && (
+          <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {visibleError}
+          </p>
+        )}
+        <p className="mt-4 text-xs leading-relaxed text-gray-500">
+          Backend memverifikasi token Google dan menentukan role admin. Endpoint admin tetap wajib memeriksa sesi dan role tersebut.
         </p>
-        {/* BACKEND TODO:
-            Add admin credential verification, secure session management, role validation, and server-side authorization before enabling sign-in.
-        */}
         <Link
           to="/"
           className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#14452B] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#113B24]"

@@ -11,6 +11,12 @@ npm run lint
 npm run build
 ```
 
+## Google admin sign-in
+
+Copy `.env.example` to `.env` and set `VITE_GOOGLE_CLIENT_ID` and `VITE_API_BASE_URL`. The local `.env` is ignored by Git. Add the frontend's development and production origins to the OAuth client's authorized JavaScript origins in Google Cloud Console, then restart Vite after changing environment values.
+
+Admin Google login obtains a CSRF token from the backend, posts the Google ID token to `/api/auth/google`, and includes cookies on API requests. The backend verifies the token and assigns admin role from its server-side `Google:AdminEmails` configuration. Configure that list with .NET User Secrets in development or `Google__AdminEmails` in deployment; do not put the admin allowlist in a `VITE_` variable. The backend must allow the frontend origin in CORS with credentials enabled.
+
 ## Source layout
 
 - `src/pages/` contains public and admin pages.
@@ -24,7 +30,7 @@ npm run build
 - Product, farm, article, and admin dashboard data are local examples, not database records.
 - Cart state is held in browser memory and is not persistent. Public login forms do not create an authenticated session.
 - The profile page uses clearly labeled sample data and in-memory edits only. Address management and order history are frontend previews, not database records.
-- Email and Google sign-in forms are UI only and do not authenticate users. Profile, legal pages, and authentication require backend integration before production use.
+- Email sign-in forms and public Google sign-in buttons are UI only. Admin Google sign-in uses the backend session; admin APIs must continue enforcing roles server-side.
 - Checkout includes Midtrans method-selection and COD UI only. It does not create an order, open a payment gateway, generate a QR code, or process payment; unavailable submissions preserve the cart.
 - COD eligibility, carrier prices, and fees are not verified. The development-only COD selector and payment-result previews are simulations and never represent real transactions.
 - No Midtrans SDK credentials or Server Key belong in the frontend. A future backend must issue Snap Tokens and provide authoritative order/payment status.

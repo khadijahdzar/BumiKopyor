@@ -282,7 +282,18 @@ public class AuthController : ControllerBase
             ? googlePayload.Email
             : googlePayload.Name;
 
-        // Google Login hanya memberikan role user.
+        var adminEmails = (_configuration["Google:AdminEmails"] ?? string.Empty)
+            .Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries |
+                StringSplitOptions.TrimEntries
+            );
+        bool isAdmin = adminEmails.Contains(
+            googlePayload.Email,
+            StringComparer.OrdinalIgnoreCase
+        );
+        string role = isAdmin ? "admin" : "user";
+
         var claims = new List<Claim>
         {
             new Claim(
@@ -302,7 +313,7 @@ public class AuthController : ControllerBase
 
             new Claim(
                 ClaimTypes.Role,
-                "user"
+                role
             )
         };
 
@@ -336,15 +347,19 @@ public class AuthController : ControllerBase
         string accessToken = new JwtSecurityTokenHandler()
             .WriteToken(token);
 
-        // Hapus sesi admin agar jenis sesi tidak bertabrakan.
+        string cookieName = isAdmin
+            ? AccessTokenCookieName
+            : UserAccessTokenCookieName;
+        string otherCookieName = isAdmin
+            ? UserAccessTokenCookieName
+            : AccessTokenCookieName;
+
         Response.Cookies.Delete(
-            AccessTokenCookieName,
+            otherCookieName,
             CreateCookieDeletionOptions()
         );
-
-        // Simpan JWT pengguna dalam cookie terpisah.
         Response.Cookies.Append(
-            UserAccessTokenCookieName,
+            cookieName,
             accessToken,
             CreateCookieOptions(expiresAt)
         );
@@ -357,7 +372,7 @@ public class AuthController : ControllerBase
                 name = displayName,
                 email = googlePayload.Email,
                 picture = googlePayload.Picture,
-                role = "user"
+                role
             },
 
             message = "Login Google berhasil."

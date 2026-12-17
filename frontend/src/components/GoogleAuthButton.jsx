@@ -1,5 +1,59 @@
 import { useEffect, useRef, useState } from 'react'
 
+let googleIdentityScriptPromise
+
+function loadGoogleIdentityScript() {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (googleIdentityScriptPromise) return googleIdentityScriptPromise
+
+  googleIdentityScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = () => {
+      if (window.google?.accounts?.id) resolve()
+      else reject(new Error('Google Identity Services gagal dimuat.'))
+    }
+    script.onerror = () => {
+      googleIdentityScriptPromise = null
+      reject(new Error('Google Identity Services gagal dimuat.'))
+    }
+    document.head.appendChild(script)
+  })
+
+  return googleIdentityScriptPromise
+}
+
+function requestGoogleCredential(clientId) {
+  return loadGoogleIdentityScript().then(
+    () =>
+      new Promise((resolve, reject) => {
+        let completed = false
+        const finish = (callback, value) => {
+          if (completed) return
+          completed = true
+          callback(value)
+        }
+
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (response) => {
+            if (response.credential) finish(resolve, response.credential)
+            else finish(reject, new Error('Google tidak mengembalikan kredensial.'))
+          },
+        })
+        window.google.accounts.id.prompt((notification) => {
+          if (notification.isNotDisplayed() || notification.isSkippedMoment() || notification.isDismissedMoment()) {
+            const error = new Error('Proses login Google dibatalkan.')
+            error.name = 'AbortError'
+            finish(reject, error)
+          }
+        })
+      }),
+  )
+}
+
 export default function GoogleAuthButton({ label, onGoogleAuth }) {
   const [status, setStatus] = useState('idle')
   const timerRef = useRef(null)
@@ -12,29 +66,29 @@ export default function GoogleAuthButton({ label, onGoogleAuth }) {
     window.clearTimeout(timerRef.current)
     setStatus('loading')
 
-    // BACKEND TODO:
-    // Integrate Google OAuth authentication.
-    // Validate Google identity token on the backend.
-    // Create or retrieve the user account after successful authentication.
-    // Establish a secure authenticated session.
-    // Handle existing accounts linked to Google.
-    // Handle account registration and duplicate email scenarios.
-    if (typeof onGoogleAuth !== 'function') {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+    if (typeof onGoogleAuth !== 'function' || !clientId) {
       timerRef.current = window.setTimeout(() => {
         if (requestRef.current === requestId) setStatus('error')
       }, 700)
       return
     }
 
-    Promise.resolve(onGoogleAuth())
+    requestGoogleCredential(clientId)
+      .then((credential) => {
+        if (requestRef.current !== requestId) return false
+        return onGoogleAuth(credential)
+      })
       .then((result) => {
         if (requestRef.current !== requestId) return
         if (result === 'cancelled') setStatus('cancelled')
         else if (result === true) setStatus('success')
         else setStatus('error')
       })
-      .catch(() => {
-        if (requestRef.current === requestId) setStatus('error')
+      .catch((error) => {
+        if (requestRef.current === requestId) {
+          setStatus(error.name === 'AbortError' ? 'cancelled' : 'error')
+        }
       })
   }
 

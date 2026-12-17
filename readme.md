@@ -17,6 +17,12 @@ cd backend/bumikopyor.api
 4. dotnet user-secrets set "AdminAuth:Email" "admin@bumikopyor.local"
 5. dotnet user-secrets set "AdminAuth:Password" "**********"
 
+Google Login backend:
+1. dotnet user-secrets set "Google:ClientId" "<Google OAuth Client ID>"
+2. dotnet user-secrets set "Google:AdminEmails" "admin1@example.com,admin2@example.com"
+
+Set `Google:ClientId` to the OAuth client ID used by the frontend and `Google:AdminEmails` to a comma-separated allowlist of administrator emails. Google ID tokens are verified by the backend before issuing a session; only verified emails in this list receive the admin role. For deployment, use environment variables `Google__ClientId` and `Google__AdminEmails` instead of committing credentials or administrator configuration.
+
 
 List yang clear
 1. frontend/src/components/ProductCard.jsx

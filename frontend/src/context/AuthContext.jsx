@@ -1,9 +1,99 @@
-import { createContext, useContext, useMemo, useState, useCallback } from 'react'
+import { createContext, useContext, useMemo, useState, useCallback, useEffect } from 'react'
 
 const AuthContext = createContext(null)
 
+function getApiBaseUrl() {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (!apiBaseUrl) {
+    throw new Error('VITE_API_BASE_URL belum dikonfigurasi.')
+  }
+  return apiBaseUrl.replace(/\/+$/, '')
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [isAuthLoading, setIsAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+
+    const restoreSession = async () => {
+      try {
+        const response = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
+          credentials: 'include',
+          signal: controller.signal,
+        })
+
+        if (response.status === 401) return
+
+        const result = await response.json()
+        if (!response.ok) {
+          throw new Error(result.message || 'Sesi tidak dapat diperiksa.')
+        }
+        if (!result.user?.role) {
+          throw new Error('Respons sesi dari backend tidak valid.')
+        }
+
+        if (active) setUser(result.user)
+      } catch (error) {
+        if (active) {
+          setUser(null)
+          setAuthError(error.message || 'Sesi tidak dapat diperiksa.')
+        }
+      } finally {
+        if (active) setIsAuthLoading(false)
+      }
+    }
+
+    restoreSession()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [])
+
+  const signInWithGoogle = useCallback(async (credential) => {
+    if (!credential) {
+      throw new Error('Google tidak mengembalikan kredensial.')
+    }
+
+    setAuthError('')
+    const apiBaseUrl = getApiBaseUrl()
+    const csrfResponse = await fetch(`${apiBaseUrl}/api/auth/csrf`, {
+      credentials: 'include',
+    })
+    const csrfResult = await csrfResponse.json()
+    if (!csrfResponse.ok) {
+      throw new Error(csrfResult.message || 'Token perlindungan login gagal diperoleh.')
+    }
+    if (!csrfResult.token) {
+      throw new Error('Backend tidak mengembalikan token perlindungan login.')
+    }
+
+    const response = await fetch(`${apiBaseUrl}/api/auth/google`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': csrfResult.token,
+      },
+      body: JSON.stringify({ credential }),
+    })
+
+    const result = await response.json()
+    if (!response.ok) {
+      throw new Error(result.message || 'Login Google gagal.')
+    }
+    if (!result.user?.role) {
+      throw new Error('Respons login Google dari backend tidak valid.')
+    }
+
+    setUser(result.user)
+    setAuthError('')
+    return result.user
+  }, [])
 
   // BACKEND TODO:
   // Implement server-side session invalidation during logout.
@@ -19,9 +109,12 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       isAdmin: user?.role === 'admin',
       isUser: user?.role === 'user',
+      isAuthLoading,
+      authError,
+      signInWithGoogle,
       logout,
     }),
-    [user, logout],
+    [user, isAuthLoading, authError, signInWithGoogle, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
