@@ -1,0 +1,6 @@
+@BumiKopyor.Api_HostAddress = http://localhost:5263
+
+GET {{BumiKopyor.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

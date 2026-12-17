@@ -4,3 +4,8 @@ node_modules/
 dist/
 build/
 *.log/
+.env.local
+.env.*.local
+node_modules/
+backend/*/bin/
+backend/*/obj/

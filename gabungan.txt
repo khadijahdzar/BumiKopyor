@@ -1,0 +1,3327 @@
+// backend/BumiKopyor.Api/Program.cs
+
+using System.Security.Claims;
+using System.Text;
+
+using BumiKopyor.Api.Controllers;
+
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Ambil konfigurasi JWT.
+var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+// Validasi konfigurasi JWT sebelum aplikasi dijalankan.
+if (string.IsNullOrWhiteSpace(jwtKey) ||
+    Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key belum tersedia atau panjangnya kurang dari 32 byte."
+    );
+}
+
+if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+    string.IsNullOrWhiteSpace(jwtAudience))
+{
+    throw new InvalidOperationException(
+        "Konfigurasi Jwt:Issuer atau Jwt:Audience belum tersedia."
+    );
+}
+
+// Services
+// AddControllersWithViews diperlukan karena GoogleLogin
+// menggunakan atribut ValidateAntiForgeryToken.
+builder.Services.AddControllersWithViews();
+
+// Perlindungan CSRF.
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+
+    options.Cookie.Name = "BumiKopyor.AntiForgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.None
+        : CookieSecurePolicy.Always;
+});
+
+// CORS untuk frontend React.
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+// Konfigurasi autentikasi JWT.
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(jwtKey)
+                ),
+
+                ValidateLifetime = true,
+
+                ClockSkew = TimeSpan.FromSeconds(30),
+
+                NameClaimType = ClaimTypes.Name,
+                RoleClaimType = ClaimTypes.Role
+            };
+
+        // Membaca JWT dari HttpOnly Cookie.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var adminToken = context.Request.Cookies[
+                    AuthController.AccessTokenCookieName
+                ];
+
+                var userToken = context.Request.Cookies[
+                    AuthController.UserAccessTokenCookieName
+                ];
+
+                // Login admin dan Google Login saling menggantikan sesi.
+                context.Token = !string.IsNullOrWhiteSpace(adminToken)
+                    ? adminToken
+                    : userToken;
+
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+// Mengaktifkan authorization.
+builder.Services.AddAuthorization();
+
+// OpenAPI
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+// HTTP pipeline
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseCors("Frontend");
+
+// Authentication harus dijalankan sebelum Authorization.
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>073f3611-e52d-4cb6-856c-8c25e5f4eb0c</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>
+using BumiKopyor.Api.DTOs;
+using BumiKopyor.Api.Models;
+
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BumiKopyor.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class ProductsController : ControllerBase
+{
+    private static readonly object productsLock = new();
+
+    // ==========================================
+    // DATA PRODUK
+    // ==========================================
+
+    private static readonly List<Product> products = new()
+    {
+        // PRODUK 1
+        new Product
+        {
+            Id = 1,
+            Name = "Kelapa Kopyor Segar Utuh Grade A",
+            Description = "Daging tebal pulen alami, air manis segar bergaransi sensor akustik lolos seleksi lab sentra.",
+            Price = 45000,
+            PriceLabel = "Harga Petani",
+            Unit = "/butir",
+            UnitDetail = "Tersisa 45 butir",
+            Rating = 4.9,
+            Reviews = 142,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Panen Hari Ini", Variant = "green" },
+                new ProductBadge { Label = "Grade A", Variant = "white" }
+            },
+            Farmer = "Kebun Pak Joko",
+            Location = "Dukuhseti, Pati",
+            Category = "Kelapa Kopyor Segar",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Kelapa Kopyor Segar Belah",
+            Image = "/assets/kelapa-kopyor-segar.jpeg"
+        },
+
+        // PRODUK 2
+        new Product
+        {
+            Id = 2,
+            Name = "Daging Kopyor Beku Vakum 500g",
+            Description = "Daging kopyor murni dibekukan seketika (-18°C) tanpa pemanis buatan, siap olah hotel & resto.",
+            Price = 58000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Stok Melimpah",
+            Rating = 5.0,
+            Reviews = 312,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Best Seller", Variant = "orange" },
+                new ProductBadge { Label = "100% Tanpa Air", Variant = "white" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Beku Vakum",
+            Image = "/assets/daging-kopyor-vakum.jpeg"
+        },
+
+        // PRODUK 3
+        new Product
+        {
+            Id = 3,
+            Name = "Es Kopyor Sirup Cocopandan Botol 350ml",
+            Description = "Daging kopyor melimpah dengan sirup gula aren asli dan sari kopyor segar asli Pati.",
+            Price = 22000,
+            PriceLabel = "Siap Saji 350ml",
+            Unit = "/botol",
+            UnitDetail = "Cold Bottled",
+            Rating = 4.8,
+            Reviews = 89,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Siap Minum", Variant = "cyan" }
+            },
+            Farmer = "UMKM Ny. Wardani",
+            Location = "Margoyoso, Pati",
+            Category = "Olahan Dingin",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Es Kopyor Sirup Cocopandan",
+            Image = "/assets/es-kopyor-sirup.jpeg"
+        },
+
+        // PRODUK 4
+        new Product
+        {
+            Id = 4,
+            Name = "Extra Virgin Coconut Oil (VCO) 250ml",
+            Description = "Fermentasi dingin alami kaya asam laurat, tanpa pemanasan kimiawi untuk daya tahan tubuh & kulit.",
+            Price = 75000,
+            PriceLabel = "Kemasan 250ml",
+            Unit = "/botol",
+            UnitDetail = "Asam Laurat 53%",
+            Rating = 4.9,
+            Reviews = 64,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Cold Pressed", Variant = "cyan" },
+                new ProductBadge { Label = "Organik", Variant = "green" }
+            },
+            Farmer = "Koperasi Makmur",
+            Location = "Gembong, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Grade A Super" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "VCO Extra Virgin 250ml",
+            Image = "/assets/vco.jpeg"
+        },
+
+        // PRODUK 5
+        new Product
+        {
+            Id = 5,
+            Name = "Kelapa Kopyor Wulung Super (Kulit Merah)",
+            Description = "Khasiat herbal tinggi dan tekstur lembut premium favorit kolektor buah & pecinta kopyor nusantara.",
+            Price = 55000,
+            PriceLabel = "Varietas Khusus",
+            Unit = "/butir",
+            UnitDetail = "Panen 3 Hari",
+            Rating = 4.9,
+            Reviews = 42,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Pre-Order", Variant = "amber" },
+                new ProductBadge { Label = "Varietas Langka", Variant = "white" }
+            },
+            Farmer = "Kebun Pak Toni",
+            Location = "Tayu, Pati",
+            Category = "Kelapa Kopyor Segar",
+            Tags = new() { "Pre-Order" },
+            Wishlist = false,
+            StockStatus = "preorder",
+            ImageLabel = "Kelapa Kopyor Wulung Kulit Merah",
+            Image = "/assets/kelapa-wulung-segar.jpeg"
+        },
+
+        // PRODUK 6
+        new Product
+        {
+            Id = 6,
+            Name = "Daging Kopyor Flakes Grade B (500g)",
+            Description = "Potongan daging kopyor praktis untuk campuran kafe, dessert, es teler, dan pastry artisan.",
+            Price = 38000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Ideal Kafe & Es",
+            Rating = 4.7,
+            Reviews = 76,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Hemat", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 7
+        new Product
+        {
+            Id = 7,
+            Name = "Daging Kopyor Flakes Grade B (1kg)",
+            Description = "Potongan daging kopyor praktis dalam kemasan besar untuk kebutuhan kafe, restoran, dessert, dan pastry artisan.",
+            Price = 72000,
+            PriceLabel = "Kemasan 1kg",
+            Unit = "/pack",
+            UnitDetail = "Kemasan Ekonomis",
+            Rating = 4.8,
+            Reviews = 91,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Hemat", Variant = "teal" },
+                new ProductBadge { Label = "Kemasan Besar", Variant = "white" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Grade B 1kg",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 8
+        new Product
+        {
+            Id = 8,
+            Name = "Daging Kopyor Flakes Grade B (250g)",
+            Description = "Potongan daging kopyor pilihan dalam kemasan praktis untuk campuran minuman, es teler, dan dessert rumahan.",
+            Price = 21000,
+            PriceLabel = "Kemasan 250g",
+            Unit = "/pack",
+            UnitDetail = "Porsi Praktis",
+            Rating = 4.7,
+            Reviews = 58,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Ekonomis", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Grade B 250g",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 9
+        new Product
+        {
+            Id = 9,
+            Name = "Daging Kopyor Flakes Grade B (2kg)",
+            Description = "Kemasan grosir potongan daging kopyor untuk produksi es teler, minuman kopyor, dan dessert dalam jumlah besar.",
+            Price = 140000,
+            PriceLabel = "Kemasan 2kg",
+            Unit = "/pack",
+            UnitDetail = "Grosir Restoran",
+            Rating = 4.9,
+            Reviews = 105,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Grosir", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Grade B 2kg",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 10
+        new Product
+        {
+            Id = 10,
+            Name = "Daging Kopyor Flakes Grade B Premium (500g)",
+            Description = "Potongan daging kopyor terseleksi dengan ukuran relatif seragam untuk topping minuman dan hidangan penutup.",
+            Price = 42000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Sortiran Premium",
+            Rating = 4.8,
+            Reviews = 83,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Premium", Variant = "green" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Premium",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 11
+        new Product
+        {
+            Id = 11,
+            Name = "Daging Kopyor Flakes Siap Olah (500g)",
+            Description = "Potongan daging kopyor siap digunakan sebagai bahan campuran minuman dingin, puding, dan aneka dessert.",
+            Price = 39000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Siap Digunakan",
+            Rating = 4.7,
+            Reviews = 69,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Siap Olah", Variant = "teal" }
+            },
+            Farmer = "Kebun Pak Joko",
+            Location = "Dukuhseti, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Siap Olah",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 12
+        new Product
+        {
+            Id = 12,
+            Name = "Daging Kopyor Flakes Pilihan (500g)",
+            Description = "Potongan daging kopyor pilihan untuk bahan es campur, es buah, minuman spesial, dan sajian keluarga.",
+            Price = 40000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Pilihan Sentra",
+            Rating = 4.8,
+            Reviews = 72,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Pilihan Petani", Variant = "green" }
+            },
+            Farmer = "Koperasi Makmur",
+            Location = "Gembong, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Pilihan",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 13
+        new Product
+        {
+            Id = 13,
+            Name = "Daging Kopyor Flakes Paket Usaha (1kg)",
+            Description = "Kemasan daging kopyor untuk pelaku usaha minuman dan dessert yang membutuhkan bahan baku dalam jumlah lebih banyak.",
+            Price = 76000,
+            PriceLabel = "Kemasan 1kg",
+            Unit = "/pack",
+            UnitDetail = "Paket Usaha",
+            Rating = 4.9,
+            Reviews = 112,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Paket Usaha", Variant = "teal" },
+                new ProductBadge { Label = "Best Seller", Variant = "orange" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Paket Usaha",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 14
+        new Product
+        {
+            Id = 14,
+            Name = "Daging Kopyor Flakes Kemasan Restoran (3kg)",
+            Description = "Kemasan besar potongan daging kopyor untuk kebutuhan produksi restoran, katering, dan usaha dessert.",
+            Price = 205000,
+            PriceLabel = "Kemasan 3kg",
+            Unit = "/pack",
+            UnitDetail = "Stok Restoran",
+            Rating = 4.8,
+            Reviews = 87,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Grosir", Variant = "teal" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Kemasan Restoran",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 15
+        new Product
+        {
+            Id = 15,
+            Name = "Daging Kopyor Flakes Grade B Beku (500g)",
+            Description = "Potongan daging kopyor dalam kemasan beku untuk membantu menjaga kualitas selama penyimpanan dan pengiriman.",
+            Price = 41000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Produk Beku",
+            Rating = 4.8,
+            Reviews = 94,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Frozen", Variant = "cyan" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Beku",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 16
+        new Product
+        {
+            Id = 16,
+            Name = "Daging Kopyor Flakes Paket Kafe (500g)",
+            Description = "Potongan daging kopyor praktis untuk topping es kopyor, minuman dingin, dan menu dessert kafe.",
+            Price = 38500,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Khusus Kafe",
+            Rating = 4.7,
+            Reviews = 65,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Favorit Kafe", Variant = "teal" }
+            },
+            Farmer = "Kebun Pak Toni",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Paket Kafe",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 17
+        new Product
+        {
+            Id = 17,
+            Name = "Daging Kopyor Flakes Paket Dessert (500g)",
+            Description = "Potongan daging kopyor untuk campuran puding, es krim, salad buah, dan berbagai hidangan penutup.",
+            Price = 39500,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Khusus Dessert",
+            Rating = 4.8,
+            Reviews = 78,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Dessert Choice", Variant = "teal" }
+            },
+            Farmer = "Koperasi Makmur",
+            Location = "Gembong, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Paket Dessert",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 18
+        new Product
+        {
+            Id = 18,
+            Name = "Daging Kopyor Flakes Grade B (750g)",
+            Description = "Kemasan menengah potongan daging kopyor untuk kebutuhan usaha minuman, es campur, dan hidangan penutup.",
+            Price = 55000,
+            PriceLabel = "Kemasan 750g",
+            Unit = "/pack",
+            UnitDetail = "Kemasan Menengah",
+            Rating = 4.7,
+            Reviews = 61,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Praktis", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes 750g",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 19
+        new Product
+        {
+            Id = 19,
+            Name = "Daging Kopyor Flakes Siap Produksi (1kg)",
+            Description = "Potongan daging kopyor untuk kebutuhan produksi minuman dan makanan berbahan kopyor dalam skala usaha.",
+            Price = 74000,
+            PriceLabel = "Kemasan 1kg",
+            Unit = "/pack",
+            UnitDetail = "Siap Produksi",
+            Rating = 4.9,
+            Reviews = 99,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Siap Produksi", Variant = "green" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Siap Produksi",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 20
+        new Product
+        {
+            Id = 20,
+            Name = "Daging Kopyor Flakes Grade B Paket Grosir (5kg)",
+            Description = "Kemasan grosir potongan daging kopyor untuk restoran, katering, dan produsen minuman kopyor skala besar.",
+            Price = 330000,
+            PriceLabel = "Kemasan 5kg",
+            Unit = "/pack",
+            UnitDetail = "Paket Grosir",
+            Rating = 4.9,
+            Reviews = 128,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Grosir", Variant = "teal" },
+                new ProductBadge { Label = "Hemat", Variant = "green" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Paket Grosir",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 21
+        new Product
+        {
+            Id = 21,
+            Name = "Daging Kopyor Flakes Grade A (500g)",
+            Description = "Potongan daging kopyor pilihan dengan kualitas Grade A untuk bahan minuman dan dessert premium.",
+            Price = 48000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Grade A",
+            Rating = 4.9,
+            Reviews = 115,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Grade A", Variant = "green" },
+                new ProductBadge { Label = "Premium", Variant = "white" }
+            },
+            Farmer = "Kebun Pak Joko",
+            Location = "Dukuhseti, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Grade A",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 22
+        new Product
+        {
+            Id = 22,
+            Name = "Santan Kelapa Kopyor Murni (500ml)",
+            Description = "Santan kopyor segar untuk campuran masakan, minuman tradisional, dan berbagai olahan makanan.",
+            Price = 28000,
+            PriceLabel = "Kemasan 500ml",
+            Unit = "/botol",
+            UnitDetail = "Santan Segar",
+            Rating = 4.8,
+            Reviews = 67,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Murni", Variant = "green" }
+            },
+            Farmer = "Koperasi Makmur",
+            Location = "Gembong, Pati",
+            Category = "Olahan Kelapa",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Santan Kelapa Kopyor",
+            Image = "/assets/daging-kopyor-vakum.jpeg"
+        },
+
+        // PRODUK 23
+        new Product
+        {
+            Id = 23,
+            Name = "Kelapa Kopyor Segar Grade B",
+            Description = "Kelapa kopyor segar dengan ukuran sedang dan daging lembut, cocok untuk konsumsi keluarga.",
+            Price = 35000,
+            PriceLabel = "Harga Petani",
+            Unit = "/butir",
+            UnitDetail = "Stok Tersedia",
+            Rating = 4.7,
+            Reviews = 53,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Grade B", Variant = "white" },
+                new ProductBadge { Label = "Segar", Variant = "green" }
+            },
+            Farmer = "Kebun Pak Toni",
+            Location = "Tayu, Pati",
+            Category = "Kelapa Kopyor Segar",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Kelapa Kopyor Segar",
+            Image = "/assets/kelapa-kopyor-segar.jpeg"
+        },
+
+        // PRODUK 24
+        new Product
+        {
+            Id = 24,
+            Name = "Kelapa Kopyor Segar Paket 5 Butir",
+            Description = "Paket lima butir kelapa kopyor segar untuk kebutuhan keluarga, acara, dan usaha minuman.",
+            Price = 210000,
+            PriceLabel = "Paket 5 Butir",
+            Unit = "/paket",
+            UnitDetail = "Isi 5 Butir",
+            Rating = 4.9,
+            Reviews = 46,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Paket Hemat", Variant = "teal" }
+            },
+            Farmer = "Kebun Pak Joko",
+            Location = "Dukuhseti, Pati",
+            Category = "Kelapa Kopyor Segar",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Paket Kelapa Kopyor Segar",
+            Image = "/assets/kelapa-kopyor-segar.jpeg"
+        },
+
+        // PRODUK 25
+        new Product
+        {
+            Id = 25,
+            Name = "Daging Kopyor Beku Vakum (1kg)",
+            Description = "Daging kopyor dalam kemasan vakum ukuran satu kilogram untuk kebutuhan usaha kuliner dan restoran.",
+            Price = 110000,
+            PriceLabel = "Kemasan 1kg",
+            Unit = "/pack",
+            UnitDetail = "Kemasan Besar",
+            Rating = 4.9,
+            Reviews = 102,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Frozen", Variant = "cyan" },
+                new ProductBadge { Label = "Kemasan Besar", Variant = "white" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Beku Vakum 1kg",
+            Image = "/assets/daging-kopyor-vakum.jpeg"
+        },
+
+        // PRODUK 26
+        new Product
+        {
+            Id = 26,
+            Name = "Es Kopyor Original Botol 350ml",
+            Description = "Minuman es kopyor dengan rasa original yang menyegarkan dan potongan daging kopyor.",
+            Price = 20000,
+            PriceLabel = "Siap Saji 350ml",
+            Unit = "/botol",
+            UnitDetail = "Rasa Original",
+            Rating = 4.8,
+            Reviews = 74,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Siap Minum", Variant = "cyan" }
+            },
+            Farmer = "UMKM Ny. Wardani",
+            Location = "Margoyoso, Pati",
+            Category = "Olahan Dingin",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Es Kopyor Original",
+            Image = "/assets/es-kopyor-sirup.jpeg"
+        },
+
+        // PRODUK 27
+        new Product
+        {
+            Id = 27,
+            Name = "Es Kopyor Melon Botol 350ml",
+            Description = "Minuman kopyor dengan perpaduan rasa melon dan potongan daging kopyor yang menyegarkan.",
+            Price = 22000,
+            PriceLabel = "Siap Saji 350ml",
+            Unit = "/botol",
+            UnitDetail = "Rasa Melon",
+            Rating = 4.7,
+            Reviews = 61,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Varian Rasa", Variant = "green" }
+            },
+            Farmer = "UMKM Ny. Wardani",
+            Location = "Margoyoso, Pati",
+            Category = "Olahan Dingin",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Es Kopyor Melon",
+            Image = "/assets/es-kopyor-sirup.jpeg"
+        },
+
+        // PRODUK 28
+        new Product
+        {
+            Id = 28,
+            Name = "Es Kopyor Gula Aren Botol 350ml",
+            Description = "Minuman kopyor dengan perpaduan gula aren dan daging kelapa kopyor untuk sajian dingin.",
+            Price = 23000,
+            PriceLabel = "Siap Saji 350ml",
+            Unit = "/botol",
+            UnitDetail = "Gula Aren",
+            Rating = 4.9,
+            Reviews = 82,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Favorit", Variant = "orange" }
+            },
+            Farmer = "UMKM Ny. Wardani",
+            Location = "Margoyoso, Pati",
+            Category = "Olahan Dingin",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Es Kopyor Gula Aren",
+            Image = "/assets/es-kopyor-sirup.jpeg"
+        },
+
+        // PRODUK 29
+        new Product
+        {
+            Id = 29,
+            Name = "Daging Kopyor Flakes Grade B (3kg)",
+            Description = "Kemasan besar potongan daging kopyor untuk kebutuhan produksi minuman dan dessert skala usaha.",
+            Price = 210000,
+            PriceLabel = "Kemasan 3kg",
+            Unit = "/pack",
+            UnitDetail = "Paket Usaha",
+            Rating = 4.8,
+            Reviews = 88,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Grosir", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes 3kg",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 30
+        new Product
+        {
+            Id = 30,
+            Name = "Daging Kopyor Flakes Grade B (100g)",
+            Description = "Kemasan kecil potongan daging kopyor untuk percobaan resep, topping minuman, dan dessert rumahan.",
+            Price = 10000,
+            PriceLabel = "Kemasan 100g",
+            Unit = "/pack",
+            UnitDetail = "Porsi Kecil",
+            Rating = 4.7,
+            Reviews = 49,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Ekonomis", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes 100g",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 31
+        new Product
+        {
+            Id = 31,
+            Name = "Daging Kopyor Parut Segar (500g)",
+            Description = "Daging kelapa kopyor yang telah diparut untuk memudahkan proses pembuatan minuman dan makanan.",
+            Price = 43000,
+            PriceLabel = "Kemasan 500g",
+            Unit = "/pack",
+            UnitDetail = "Siap Digunakan",
+            Rating = 4.8,
+            Reviews = 71,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Praktis", Variant = "teal" }
+            },
+            Farmer = "Kebun Pak Joko",
+            Location = "Dukuhseti, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Parut",
+            Image = "/assets/daging-kopyor-vakum.jpeg"
+        },
+
+        // PRODUK 32
+        new Product
+        {
+            Id = 32,
+            Name = "Daging Kopyor Beku Vakum (250g)",
+            Description = "Daging kopyor beku dalam kemasan kecil yang praktis untuk kebutuhan rumah tangga.",
+            Price = 31000,
+            PriceLabel = "Kemasan 250g",
+            Unit = "/pack",
+            UnitDetail = "Porsi Rumah Tangga",
+            Rating = 4.8,
+            Reviews = 59,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Frozen", Variant = "cyan" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Beku 250g",
+            Image = "/assets/daging-kopyor-vakum.jpeg"
+        },
+
+        // PRODUK 33
+        new Product
+        {
+            Id = 33,
+            Name = "Kelapa Kopyor Segar Paket 10 Butir",
+            Description = "Paket sepuluh butir kelapa kopyor segar untuk kebutuhan acara, katering, dan usaha minuman.",
+            Price = 420000,
+            PriceLabel = "Paket 10 Butir",
+            Unit = "/paket",
+            UnitDetail = "Isi 10 Butir",
+            Rating = 4.9,
+            Reviews = 37,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Paket Grosir", Variant = "teal" }
+            },
+            Farmer = "Kebun Pak Joko",
+            Location = "Dukuhseti, Pati",
+            Category = "Kelapa Kopyor Segar",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Kelapa Kopyor Paket 10 Butir",
+            Image = "/assets/kelapa-kopyor-segar.jpeg"
+        },
+
+        // PRODUK 34
+        new Product
+        {
+            Id = 34,
+            Name = "Kelapa Kopyor Wulung Paket 3 Butir",
+            Description = "Paket tiga butir kelapa kopyor wulung dengan karakteristik kulit merah dan daging lembut.",
+            Price = 160000,
+            PriceLabel = "Paket 3 Butir",
+            Unit = "/paket",
+            UnitDetail = "Isi 3 Butir",
+            Rating = 4.9,
+            Reviews = 28,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Varietas Khusus", Variant = "amber" }
+            },
+            Farmer = "Kebun Pak Toni",
+            Location = "Tayu, Pati",
+            Category = "Kelapa Kopyor Segar",
+            Tags = new() { "Pre-Order" },
+            Wishlist = false,
+            StockStatus = "preorder",
+            ImageLabel = "Kelapa Kopyor Wulung Paket 3",
+            Image = "/assets/kelapa-wulung-segar.jpeg"
+        },
+
+        // PRODUK 35
+        new Product
+        {
+            Id = 35,
+            Name = "VCO Extra Virgin (100ml)",
+            Description = "Minyak kelapa murni hasil pengolahan dingin dalam kemasan kecil yang praktis.",
+            Price = 35000,
+            PriceLabel = "Kemasan 100ml",
+            Unit = "/botol",
+            UnitDetail = "Kemasan Praktis",
+            Rating = 4.8,
+            Reviews = 51,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Cold Pressed", Variant = "cyan" }
+            },
+            Farmer = "Koperasi Makmur",
+            Location = "Gembong, Pati",
+            Category = "Olahan Kelapa",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "VCO Extra Virgin 100ml",
+            Image = "/assets/vco.jpeg"
+        },
+
+        // PRODUK 36
+        new Product
+        {
+            Id = 36,
+            Name = "VCO Extra Virgin (500ml)",
+            Description = "Minyak kelapa murni hasil pengolahan dingin dalam kemasan besar untuk penggunaan rutin.",
+            Price = 135000,
+            PriceLabel = "Kemasan 500ml",
+            Unit = "/botol",
+            UnitDetail = "Kemasan Besar",
+            Rating = 4.9,
+            Reviews = 43,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Cold Pressed", Variant = "cyan" },
+                new ProductBadge { Label = "Organik", Variant = "green" }
+            },
+            Farmer = "Koperasi Makmur",
+            Location = "Gembong, Pati",
+            Category = "Olahan Kelapa",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "VCO Extra Virgin 500ml",
+            Image = "/assets/vco.jpeg"
+        },
+
+        // PRODUK 37
+        new Product
+        {
+            Id = 37,
+            Name = "Daging Kopyor Flakes Paket Katering (2kg)",
+            Description = "Kemasan daging kopyor untuk kebutuhan katering, acara keluarga, dan penyedia hidangan penutup.",
+            Price = 145000,
+            PriceLabel = "Kemasan 2kg",
+            Unit = "/pack",
+            UnitDetail = "Paket Katering",
+            Rating = 4.8,
+            Reviews = 63,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Paket Usaha", Variant = "teal" }
+            },
+            Farmer = "Sentra Tayu",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Paket Katering",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 38
+        new Product
+        {
+            Id = 38,
+            Name = "Daging Kopyor Flakes Premium (1kg)",
+            Description = "Potongan daging kopyor pilihan dengan sortiran premium untuk kebutuhan restoran dan usaha dessert.",
+            Price = 85000,
+            PriceLabel = "Kemasan 1kg",
+            Unit = "/pack",
+            UnitDetail = "Sortiran Premium",
+            Rating = 4.9,
+            Reviews = 86,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Premium", Variant = "green" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Grade A Super", "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Flakes Premium 1kg",
+            Image = "/assets/daging-kopyor-flakes-grade-b.jpeg"
+        },
+
+        // PRODUK 39
+        new Product
+        {
+            Id = 39,
+            Name = "Daging Kopyor Beku Vakum Paket Usaha (2kg)",
+            Description = "Paket daging kopyor beku dalam kemasan vakum untuk kebutuhan produksi minuman dan makanan.",
+            Price = 215000,
+            PriceLabel = "Kemasan 2kg",
+            Unit = "/pack",
+            UnitDetail = "Paket Usaha",
+            Rating = 4.9,
+            Reviews = 77,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Frozen", Variant = "cyan" },
+                new ProductBadge { Label = "Paket Usaha", Variant = "teal" }
+            },
+            Farmer = "Mitra Tani Berkah",
+            Location = "Tayu, Pati",
+            Category = "Bahan Baku B2B",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Daging Kopyor Beku Vakum 2kg",
+            Image = "/assets/daging-kopyor-vakum.jpeg"
+        },
+
+        // PRODUK 40
+        new Product
+        {
+            Id = 40,
+            Name = "Es Kopyor Cocopandan Paket 5 Botol",
+            Description = "Paket lima botol es kopyor rasa cocopandan untuk acara keluarga, pertemuan, dan konsumsi bersama.",
+            Price = 100000,
+            PriceLabel = "Paket 5 Botol",
+            Unit = "/paket",
+            UnitDetail = "Isi 5 Botol",
+            Rating = 4.9,
+            Reviews = 56,
+            Badges = new()
+            {
+                new ProductBadge { Label = "Paket Hemat", Variant = "teal" },
+                new ProductBadge { Label = "Siap Minum", Variant = "cyan" }
+            },
+            Farmer = "UMKM Ny. Wardani",
+            Location = "Margoyoso, Pati",
+            Category = "Olahan Dingin",
+            Tags = new() { "Siap Kirim" },
+            Wishlist = false,
+            StockStatus = "available",
+            ImageLabel = "Paket Es Kopyor Cocopandan",
+            Image = "/assets/es-kopyor-sirup.jpeg"
+        }
+    };
+
+    // ==========================================
+    // PUBLIC PRODUCT ENDPOINTS
+    // ==========================================
+
+    // GET: api/products
+    // Response tetap berbentuk object:
+    // items, totalItems, currentPage, pageSize, totalPages.
+    [HttpGet]
+    [AllowAnonymous]
+    public ActionResult<object> GetProducts(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? category = null,
+        [FromQuery] string? sortBy = "popular")
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        List<Product> productSnapshot;
+
+        // Salin data saat berada di dalam lock.
+        // Query selanjutnya dilakukan pada snapshot.
+        lock (productsLock)
+        {
+            productSnapshot = products
+                .Select(CloneProduct)
+                .ToList();
+        }
+
+        IEnumerable<Product> result = productSnapshot
+            .Where(p => !string.Equals(
+                p.StockStatus,
+                "inactive",
+                StringComparison.OrdinalIgnoreCase
+            ));
+
+        // SEARCH
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string keyword = search.Trim();
+
+            result = result.Where(p =>
+                ContainsText(p.Name, keyword) ||
+                ContainsText(p.Description, keyword) ||
+                ContainsText(p.Farmer, keyword) ||
+                ContainsText(p.Location, keyword)
+            );
+        }
+
+        // FILTER KATEGORI
+        if (!string.IsNullOrWhiteSpace(category) &&
+            !string.Equals(
+                category.Trim(),
+                "Semua Produk",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            string selectedCategory = category.Trim();
+
+            result = result.Where(p =>
+                string.Equals(
+                    p.Category,
+                    selectedCategory,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+        }
+
+        // SORTING
+        result = (sortBy ?? "popular").Trim().ToLowerInvariant() switch
+        {
+            "price-asc" or "price-low" =>
+                result.OrderBy(p => p.Price),
+
+            "price-desc" or "price-high" =>
+                result.OrderByDescending(p => p.Price),
+
+            "rating" =>
+                result.OrderByDescending(p => p.Rating),
+
+            "newest" =>
+                result.OrderByDescending(p => p.Id),
+
+            "popular" or "reviews" =>
+                result.OrderByDescending(p => p.Reviews),
+
+            _ =>
+                result.OrderByDescending(p => p.Reviews)
+        };
+
+        // Hitung jumlah produk sebelum pagination.
+        int totalItems = result.Count();
+
+        int totalPages = (int)Math.Ceiling(
+            totalItems / (double)pageSize
+        );
+
+        // Pastikan page tidak melebihi total halaman.
+        if (totalPages == 0)
+        {
+            page = 1;
+        }
+        else
+        {
+            page = Math.Min(page, totalPages);
+        }
+
+        // Ambil produk sesuai halaman.
+        List<Product> pagedProducts = result
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        // PENTING:
+        // Jangan mengubah response ini menjadi array langsung.
+        return Ok(new
+        {
+            items = pagedProducts,
+            totalItems,
+            currentPage = page,
+            pageSize,
+            totalPages
+        });
+    }
+
+    // GET: api/products/3
+    // Mengambil detail produk aktif berdasarkan ID.
+    [HttpGet("{id:int}")]
+    [AllowAnonymous]
+    public ActionResult<Product> GetProductById(int id)
+    {
+        Product? product;
+
+        lock (productsLock)
+        {
+            Product? existingProduct = products.FirstOrDefault(
+                p => p.Id == id
+            );
+
+            product = existingProduct == null
+                ? null
+                : CloneProduct(existingProduct);
+        }
+
+        if (product == null ||
+            string.Equals(
+                product.StockStatus,
+                "inactive",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return NotFound(new
+            {
+                message = $"Produk dengan ID {id} tidak ditemukan."
+            });
+        }
+
+        return Ok(product);
+    }
+
+    // ==========================================
+    // ADMIN PRODUCT ENDPOINTS
+    // ==========================================
+
+    // GET: api/products/admin
+    // Mengambil semua produk termasuk inactive.
+    [HttpGet("admin")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<List<Product>> GetAdminProducts()
+    {
+        List<Product> result;
+
+        lock (productsLock)
+        {
+            result = products
+                .OrderBy(p => p.Id)
+                .Select(CloneProduct)
+                .ToList();
+        }
+
+        return Ok(result);
+    }
+
+    // POST: api/products
+    // Menambahkan produk baru.
+    [HttpPost]
+    [Authorize(Roles = "admin")]
+    public ActionResult<Product> CreateProduct(
+        [FromBody] ProductWriteRequest request)
+    {
+        if (request == null)
+        {
+            return BadRequest(new
+            {
+                message = "Data produk wajib diisi."
+            });
+        }
+
+        // Produk baru hanya boleh available atau preorder.
+        if (!IsValidNewProductStatus(request.StockStatus))
+        {
+            return BadRequest(new
+            {
+                message = "Produk baru harus berstatus available atau preorder."
+            });
+        }
+
+        Product product;
+
+        lock (productsLock)
+        {
+            int nextId = products.Count == 0
+                ? 1
+                : products.Max(p => p.Id) + 1;
+
+            product = new Product
+            {
+                Id = nextId,
+                Rating = 0,
+                Reviews = 0,
+                Wishlist = false
+            };
+
+            ApplyProductRequest(product, request);
+
+            products.Add(product);
+
+            // Buat salinan sebelum keluar dari lock.
+            product = CloneProduct(product);
+        }
+
+        return CreatedAtAction(
+            nameof(GetProductById),
+            new { id = product.Id },
+            product
+        );
+    }
+
+    // PUT: api/products/3
+    // Memperbarui informasi produk.
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<Product> UpdateProduct(
+        int id,
+        [FromBody] ProductWriteRequest request)
+    {
+        if (request == null)
+        {
+            return BadRequest(new
+            {
+                message = "Data produk wajib diisi."
+            });
+        }
+
+        // Perubahan status melalui PUT tetap menggunakan
+        // status produk yang valid.
+        if (!IsValidNewProductStatus(request.StockStatus))
+        {
+            return BadRequest(new
+            {
+                message = "StockStatus harus available atau preorder. Gunakan endpoint status untuk menonaktifkan produk."
+            });
+        }
+
+        Product? updatedProduct;
+
+        lock (productsLock)
+        {
+            Product? existingProduct = products.FirstOrDefault(
+                p => p.Id == id
+            );
+
+            if (existingProduct == null)
+            {
+                return NotFound(new
+                {
+                    message = $"Produk dengan ID {id} tidak ditemukan."
+                });
+            }
+
+            // Id, Rating, Reviews, dan Wishlist tidak diubah.
+            ApplyProductRequest(existingProduct, request);
+
+            updatedProduct = CloneProduct(existingProduct);
+        }
+
+        return Ok(updatedProduct);
+    }
+
+    // PATCH: api/products/3/status
+    // Mengubah status produk.
+    [HttpPatch("{id:int}/status")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<Product> UpdateProductStatus(
+        int id,
+        [FromBody] ProductStatusRequest request)
+    {
+        if (request == null ||
+            string.IsNullOrWhiteSpace(request.StockStatus))
+        {
+            return BadRequest(new
+            {
+                message = "StockStatus wajib diisi."
+            });
+        }
+
+        string normalizedStatus = request.StockStatus
+            .Trim()
+            .ToLowerInvariant();
+
+        // Hanya tiga status ini yang diperbolehkan.
+        if (normalizedStatus != "available" &&
+            normalizedStatus != "preorder" &&
+            normalizedStatus != "inactive")
+        {
+            return BadRequest(new
+            {
+                message = "StockStatus harus available, preorder, atau inactive."
+            });
+        }
+
+        Product? updatedProduct;
+
+        lock (productsLock)
+        {
+            Product? existingProduct = products.FirstOrDefault(
+                p => p.Id == id
+            );
+
+            if (existingProduct == null)
+            {
+                return NotFound(new
+                {
+                    message = $"Produk dengan ID {id} tidak ditemukan."
+                });
+            }
+
+            existingProduct.StockStatus = normalizedStatus;
+
+            updatedProduct = CloneProduct(existingProduct);
+        }
+
+        return Ok(updatedProduct);
+    }
+
+    // DELETE: api/products/3
+    // Soft delete: produk dinonaktifkan, tidak dihapus permanen.
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = "admin")]
+    public ActionResult<object> DeleteProduct(int id)
+    {
+        Product? updatedProduct;
+
+        lock (productsLock)
+        {
+            Product? existingProduct = products.FirstOrDefault(
+                p => p.Id == id
+            );
+
+            if (existingProduct == null)
+            {
+                return NotFound(new
+                {
+                    message = $"Produk dengan ID {id} tidak ditemukan."
+                });
+            }
+
+            existingProduct.StockStatus = "inactive";
+
+            updatedProduct = CloneProduct(existingProduct);
+        }
+
+        return Ok(new
+        {
+            message = "Produk berhasil dinonaktifkan.",
+            product = updatedProduct
+        });
+    }
+
+    // ==========================================
+    // HELPER METHODS
+    // ==========================================
+
+    // Memeriksa status untuk POST dan PUT.
+    private static bool IsValidNewProductStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return false;
+        }
+
+        string normalizedStatus = status.Trim().ToLowerInvariant();
+
+        return normalizedStatus == "available" ||
+               normalizedStatus == "preorder";
+    }
+
+    // Membantu pencarian dengan aman.
+    private static bool ContainsText(
+        string? source,
+        string keyword)
+    {
+        return !string.IsNullOrEmpty(source) &&
+               source.Contains(
+                   keyword,
+                   StringComparison.OrdinalIgnoreCase
+               );
+    }
+
+    // Memindahkan data yang boleh diedit dari request ke model.
+    private static void ApplyProductRequest(
+        Product product,
+        ProductWriteRequest request)
+    {
+        product.Name = request.Name?.Trim() ?? string.Empty;
+        product.Description = request.Description?.Trim() ?? string.Empty;
+
+        product.Price = request.Price;
+        product.PriceLabel = request.PriceLabel?.Trim() ?? string.Empty;
+        product.Unit = request.Unit?.Trim() ?? string.Empty;
+        product.UnitDetail = request.UnitDetail?.Trim() ?? string.Empty;
+
+        product.Farmer = request.Farmer?.Trim() ?? string.Empty;
+        product.Location = request.Location?.Trim() ?? string.Empty;
+        product.Category = request.Category?.Trim() ?? string.Empty;
+
+        product.Tags = request.Tags?
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Select(tag => tag.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? [];
+
+        product.Badges = request.Badges?
+            .Where(badge =>
+                badge != null &&
+                !string.IsNullOrWhiteSpace(badge.Label))
+            .Select(badge => new ProductBadge
+            {
+                Label = badge.Label.Trim(),
+                Variant = string.IsNullOrWhiteSpace(badge.Variant)
+                    ? "green"
+                    : badge.Variant.Trim()
+            })
+            .ToList() ?? [];
+
+        product.StockStatus = request.StockStatus
+            .Trim()
+            .ToLowerInvariant();
+
+        product.ImageLabel = request.ImageLabel?.Trim() ?? string.Empty;
+        product.Image = request.Image?.Trim() ?? string.Empty;
+    }
+
+    // Membuat salinan produk agar data List tidak dikirim langsung.
+    // Termasuk membuat salinan baru untuk Tags dan Badges.
+    private static Product CloneProduct(Product product)
+    {
+        return new Product
+        {
+            Id = product.Id,
+
+            Name = product.Name,
+            Description = product.Description,
+
+            Price = product.Price,
+            PriceLabel = product.PriceLabel,
+            Unit = product.Unit,
+            UnitDetail = product.UnitDetail,
+
+            Rating = product.Rating,
+            Reviews = product.Reviews,
+
+            Badges = product.Badges?
+                .Select(badge => new ProductBadge
+                {
+                    Label = badge.Label,
+                    Variant = badge.Variant
+                })
+                .ToList() ?? [],
+
+            Farmer = product.Farmer,
+            Location = product.Location,
+            Category = product.Category,
+
+            Tags = product.Tags?.ToList() ?? [],
+
+            Wishlist = product.Wishlist,
+            StockStatus = product.StockStatus,
+            ImageLabel = product.ImageLabel,
+            Image = product.Image
+        };
+    }
+}
+// backend/BumiKopyor.Api/Controllers/AuthController.cs
+
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Net.Http;
+
+using BumiKopyor.Api.DTOs;
+using Google.Apis.Auth;
+
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
+
+namespace BumiKopyor.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    public const string AccessTokenCookieName =
+        "bumikopyor_admin_session";
+
+    public const string UserAccessTokenCookieName =
+        "bumikopyor_user_session";
+
+    private static readonly TimeSpan TokenLifetime =
+        TimeSpan.FromMinutes(30);
+
+    private readonly IConfiguration _configuration;
+    private readonly IWebHostEnvironment _environment;
+
+    public AuthController(
+        IConfiguration configuration,
+        IWebHostEnvironment environment)
+    {
+        _configuration = configuration;
+        _environment = environment;
+    }
+
+    // GET: api/auth/csrf
+    // Menghasilkan token perlindungan CSRF untuk Google Login.
+    [HttpGet("csrf")]
+    [AllowAnonymous]
+    public IActionResult GetCsrfToken(
+        [FromServices] IAntiforgery antiforgery)
+    {
+        var tokens = antiforgery.GetAndStoreTokens(HttpContext);
+
+        return Ok(new
+        {
+            token = tokens.RequestToken
+        });
+    }
+
+    // POST: api/auth/login
+    // Login administrator menggunakan email dan password.
+    [HttpPost("login")]
+    [AllowAnonymous]
+    public IActionResult Login([FromBody] AdminLoginRequest request)
+    {
+        var configuredEmail = _configuration["AdminAuth:Email"];
+        var configuredPassword = _configuration["AdminAuth:Password"];
+
+        if (string.IsNullOrWhiteSpace(configuredEmail) ||
+            string.IsNullOrEmpty(configuredPassword))
+        {
+            return StatusCode(503, new
+            {
+                message = "Konfigurasi akun administrator belum tersedia."
+            });
+        }
+
+        bool emailMatches = string.Equals(
+            request.Email.Trim(),
+            configuredEmail.Trim(),
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        byte[] submittedPasswordBytes = Encoding.UTF8.GetBytes(
+            request.Password
+        );
+
+        byte[] configuredPasswordBytes = Encoding.UTF8.GetBytes(
+            configuredPassword
+        );
+
+        bool passwordMatches =
+            submittedPasswordBytes.Length == configuredPasswordBytes.Length &&
+            CryptographicOperations.FixedTimeEquals(
+                submittedPasswordBytes,
+                configuredPasswordBytes
+            );
+
+        if (!emailMatches || !passwordMatches)
+        {
+            return Unauthorized(new
+            {
+                message = "Email atau password administrator salah."
+            });
+        }
+
+        var jwtKey = _configuration["Jwt:Key"];
+        var jwtIssuer = _configuration["Jwt:Issuer"];
+        var jwtAudience = _configuration["Jwt:Audience"];
+
+        if (string.IsNullOrWhiteSpace(jwtKey) ||
+            string.IsNullOrWhiteSpace(jwtIssuer) ||
+            string.IsNullOrWhiteSpace(jwtAudience))
+        {
+            return StatusCode(503, new
+            {
+                message = "Konfigurasi autentikasi belum lengkap."
+            });
+        }
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, configuredEmail),
+            new Claim(ClaimTypes.Name, configuredEmail),
+            new Claim(ClaimTypes.Email, configuredEmail),
+            new Claim(ClaimTypes.Role, "admin")
+        };
+
+        var signingKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(jwtKey)
+        );
+
+        var signingCredentials = new SigningCredentials(
+            signingKey,
+            SecurityAlgorithms.HmacSha256
+        );
+
+        var expiresAt = DateTimeOffset.UtcNow.Add(TokenLifetime);
+
+        var token = new JwtSecurityToken(
+            issuer: jwtIssuer,
+            audience: jwtAudience,
+            claims: claims,
+            notBefore: DateTime.UtcNow,
+            expires: expiresAt.UtcDateTime,
+            signingCredentials: signingCredentials
+        );
+
+        string accessToken = new JwtSecurityTokenHandler()
+            .WriteToken(token);
+
+        // Hapus sesi pengguna biasa jika sedang ada.
+        Response.Cookies.Delete(
+            UserAccessTokenCookieName,
+            CreateCookieDeletionOptions()
+        );
+
+        // Simpan JWT administrator dalam HttpOnly Cookie.
+        Response.Cookies.Append(
+            AccessTokenCookieName,
+            accessToken,
+            CreateCookieOptions(expiresAt)
+        );
+
+        return Ok(new
+        {
+            user = new
+            {
+                id = configuredEmail,
+                name = configuredEmail,
+                email = configuredEmail,
+                role = "admin"
+            },
+            message = "Login administrator berhasil."
+        });
+    }
+
+    // POST: api/auth/google
+    // Memvalidasi Google ID Token dan membuat sesi pengguna.
+    [HttpPost("google")]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GoogleLogin(
+        [FromBody] GoogleLoginRequest request)
+    {
+        var googleClientId = _configuration["Google:ClientId"];
+
+        if (string.IsNullOrWhiteSpace(googleClientId) ||
+            googleClientId == "ISI_GOOGLE_CLIENT_ID_DI_SINI")
+        {
+            return StatusCode(503, new
+            {
+                message = "Google Client ID belum dikonfigurasi dengan benar."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Credential))
+        {
+            return BadRequest(new
+            {
+                message = "Google ID Token tidak boleh kosong."
+            });
+        }
+
+        GoogleJsonWebSignature.Payload googlePayload;
+
+        try
+        {
+            // Validasi signature, masa berlaku, issuer,
+            // dan audience Google ID Token.
+            googlePayload = await GoogleJsonWebSignature.ValidateAsync(
+                request.Credential,
+                new GoogleJsonWebSignature.ValidationSettings
+                {
+                    Audience = new[] { googleClientId }
+                }
+            );
+        }
+        catch (InvalidJwtException)
+        {
+            return Unauthorized(new
+            {
+                message = "Token Google tidak valid atau sudah kedaluwarsa."
+            });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(503, new
+            {
+                message = "Layanan verifikasi Google sedang tidak tersedia."
+            });
+        }
+        catch (TaskCanceledException)
+        {
+            return StatusCode(503, new
+            {
+                message = "Verifikasi Google mengalami batas waktu."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(googlePayload.Subject) ||
+            string.IsNullOrWhiteSpace(googlePayload.Email))
+        {
+            return Unauthorized(new
+            {
+                message = "Informasi akun Google tidak lengkap."
+            });
+        }
+
+        if (!googlePayload.EmailVerified)
+        {
+            return Unauthorized(new
+            {
+                message = "Email Google belum terverifikasi."
+            });
+        }
+
+        var jwtKey = _configuration["Jwt:Key"];
+        var jwtIssuer = _configuration["Jwt:Issuer"];
+        var jwtAudience = _configuration["Jwt:Audience"];
+
+        if (string.IsNullOrWhiteSpace(jwtKey) ||
+            string.IsNullOrWhiteSpace(jwtIssuer) ||
+            string.IsNullOrWhiteSpace(jwtAudience))
+        {
+            return StatusCode(503, new
+            {
+                message = "Konfigurasi autentikasi belum lengkap."
+            });
+        }
+
+        string displayName = string.IsNullOrWhiteSpace(googlePayload.Name)
+            ? googlePayload.Email
+            : googlePayload.Name;
+
+        // Google Login hanya memberikan role user.
+        var claims = new List<Claim>
+        {
+            new Claim(
+                ClaimTypes.NameIdentifier,
+                googlePayload.Subject
+            ),
+
+            new Claim(
+                ClaimTypes.Name,
+                displayName
+            ),
+
+            new Claim(
+                ClaimTypes.Email,
+                googlePayload.Email
+            ),
+
+            new Claim(
+                ClaimTypes.Role,
+                "user"
+            )
+        };
+
+        if (!string.IsNullOrWhiteSpace(googlePayload.Picture))
+        {
+            claims.Add(
+                new Claim("picture", googlePayload.Picture)
+            );
+        }
+
+        var signingKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(jwtKey)
+        );
+
+        var signingCredentials = new SigningCredentials(
+            signingKey,
+            SecurityAlgorithms.HmacSha256
+        );
+
+        var expiresAt = DateTimeOffset.UtcNow.Add(TokenLifetime);
+
+        var token = new JwtSecurityToken(
+            issuer: jwtIssuer,
+            audience: jwtAudience,
+            claims: claims,
+            notBefore: DateTime.UtcNow,
+            expires: expiresAt.UtcDateTime,
+            signingCredentials: signingCredentials
+        );
+
+        string accessToken = new JwtSecurityTokenHandler()
+            .WriteToken(token);
+
+        // Hapus sesi admin agar jenis sesi tidak bertabrakan.
+        Response.Cookies.Delete(
+            AccessTokenCookieName,
+            CreateCookieDeletionOptions()
+        );
+
+        // Simpan JWT pengguna dalam cookie terpisah.
+        Response.Cookies.Append(
+            UserAccessTokenCookieName,
+            accessToken,
+            CreateCookieOptions(expiresAt)
+        );
+
+        return Ok(new
+        {
+            user = new
+            {
+                id = googlePayload.Subject,
+                name = displayName,
+                email = googlePayload.Email,
+                picture = googlePayload.Picture,
+                role = "user"
+            },
+
+            message = "Login Google berhasil."
+        });
+    }
+
+    // GET: api/auth/me
+    // Memeriksa sesi admin atau pengguna biasa.
+    [HttpGet("me")]
+    [Authorize]
+    public IActionResult GetCurrentUser()
+    {
+        string? id = User.FindFirst(
+            ClaimTypes.NameIdentifier
+        )?.Value;
+
+        string? name = User.FindFirst(
+            ClaimTypes.Name
+        )?.Value;
+
+        string? email = User.FindFirst(
+            ClaimTypes.Email
+        )?.Value ?? id;
+
+        string? picture = User.FindFirst(
+            "picture"
+        )?.Value;
+
+        string? role = User.FindFirst(
+            ClaimTypes.Role
+        )?.Value;
+
+        return Ok(new
+        {
+            user = new
+            {
+                id,
+                name,
+                email,
+                picture,
+                role
+            }
+        });
+    }
+
+    // POST: api/auth/logout
+    // Menghapus cookie autentikasi dari browser.
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    public IActionResult Logout()
+    {
+        Response.Cookies.Delete(
+            AccessTokenCookieName,
+            CreateCookieDeletionOptions()
+        );
+
+        Response.Cookies.Delete(
+            UserAccessTokenCookieName,
+            CreateCookieDeletionOptions()
+        );
+
+        return Ok(new
+        {
+            message = "Logout berhasil."
+        });
+    }
+
+    // Pengaturan cookie autentikasi.
+    private CookieOptions CreateCookieOptions(
+        DateTimeOffset expiresAt)
+    {
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !_environment.IsDevelopment(),
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
+            Expires = expiresAt,
+            MaxAge = TokenLifetime,
+            IsEssential = true
+        };
+    }
+
+    // Pengaturan ketika menghapus cookie.
+    private CookieOptions CreateCookieDeletionOptions()
+    {
+        return new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !_environment.IsDevelopment(),
+            SameSite = SameSiteMode.Lax,
+            Path = "/"
+        };
+    }
+}
+// backend/BumiKopyor.Api/models/Product.cs
+namespace BumiKopyor.Api.Models;
+
+public class Product
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+
+    public decimal Price { get; set; }
+    public string PriceLabel { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
+    public string UnitDetail { get; set; } = string.Empty;
+
+    public double Rating { get; set; }
+    public int Reviews { get; set; }
+
+    public List<ProductBadge> Badges { get; set; } = [];
+
+    public string Farmer { get; set; } = string.Empty;
+    public string Location { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+
+    public List<string> Tags { get; set; } = [];
+
+    public bool Wishlist { get; set; }
+    public string StockStatus { get; set; } = string.Empty;
+    public string ImageLabel { get; set; } = string.Empty;
+
+    // Path gambar produk
+    public string Image { get; set; } = string.Empty;
+}
+
+public class ProductBadge
+{
+    public string Label { get; set; } = string.Empty;
+    public string Variant { get; set; } = string.Empty;
+}
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "Google": {
+    "ClientId": "ISI_GOOGLE_CLIENT_ID_DI_SINI"
+  }
+}// frontend/src/pages/CheckoutPage.jsx
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { motion } from 'motion/react'
+import { BadgeCheck, MapPin, Snowflake, ShieldCheck } from 'lucide-react'
+import PaymentMethodSelector from '../components/PaymentMethodSelector'
+import { useCart } from '../context/CartContext'
+import formatCurrency from '../utils/formatCurrency'
+
+const SHIPPING = [
+  {
+    id: 'cold',
+    name: 'Rantai Dingin Khusus',
+    desc: 'Contoh layanan untuk produk segar dan beku; ketersediaan belum diverifikasi.',
+    price: 20000,
+  },
+  {
+    id: 'express',
+    name: 'Express Same-Day',
+    desc: 'Contoh layanan area tertentu; estimasi belum dikonfirmasi kurir.',
+    price: 35000,
+  },
+  {
+    id: 'pickup',
+    name: 'Ambil di Sentra / Pickup',
+    desc: 'Contoh opsi pickup; lokasi dan jadwal perlu dikonfirmasi.',
+    price: 0,
+  },
+]
+
+const PAYMENT_PREVIEWS = [
+  { status: 'success', label: 'Pembayaran berhasil' },
+  { status: 'confirming', label: 'Menunggu konfirmasi' },
+  { status: 'pending', label: 'Menunggu pembayaran' },
+  { status: 'failed', label: 'Pembayaran gagal' },
+  { status: 'expired', label: 'Pembayaran kedaluwarsa' },
+  { status: 'cod-created', label: 'Pesanan COD dibuat' },
+]
+
+const INITIAL_ADDRESS = {
+  name: 'Budi Santoso',
+  phone: '+62 812-3456-7890',
+  street: 'Jl. Merdeka Raya No. 42, RT 01/RW 03',
+  district: 'Pati',
+  regency: 'Pati',
+  province: 'Jawa Tengah',
+  postalCode: '59111',
+  note: '',
+}
+
+function AddressFields({ value, onChange }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="text-xs font-medium text-gray-700">
+        Nama penerima
+        <input
+          required
+          name="name"
+          value={value.name}
+          onChange={onChange}
+          className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700">
+        Nomor telepon
+        <input
+          required
+          type="tel"
+          name="phone"
+          value={value.phone}
+          onChange={onChange}
+          className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700 sm:col-span-2">
+        Alamat lengkap
+        <textarea
+          required
+          name="street"
+          rows="2"
+          value={value.street}
+          onChange={onChange}
+          className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700">
+        Kecamatan
+        <input
+          required
+          name="district"
+          value={value.district}
+          onChange={onChange}
+          className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700">
+        Kabupaten
+        <input
+          required
+          name="regency"
+          value={value.regency}
+          onChange={onChange}
+          className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700">
+        Provinsi
+        <input
+          required
+          name="province"
+          value={value.province}
+          onChange={onChange}
+          className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700">
+        Kode pos
+        <input
+          required
+          inputMode="numeric"
+          name="postalCode"
+          value={value.postalCode}
+          onChange={onChange}
+          className="mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+      <label className="text-xs font-medium text-gray-700 sm:col-span-2">
+        Catatan pengiriman <span className="font-normal text-gray-400">(opsional)</span>
+        <textarea
+          name="note"
+          rows="2"
+          value={value.note}
+          onChange={onChange}
+          className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10"
+        />
+      </label>
+    </div>
+  )
+}
+
+export default function CheckoutPage() {
+  const { items, cartCount, cartTotal } = useCart()
+  const navigate = useNavigate()
+  const [shippingId, setShippingId] = useState('cold')
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('va')
+  const [selectedBank, setSelectedBank] = useState('bca')
+  const [selectedEWallet, setSelectedEWallet] = useState('gopay')
+  const [codAvailability, setCodAvailability] = useState('unverified')
+  const [paymentStatus, setPaymentStatus] = useState('idle')
+  const [paymentError, setPaymentError] = useState('')
+  const [address, setAddress] = useState(INITIAL_ADDRESS)
+  const [addressDraft, setAddressDraft] = useState(INITIAL_ADDRESS)
+  const [isEditingAddress, setIsEditingAddress] = useState(false)
+  const [addressNotice, setAddressNotice] = useState('')
+  const isProcessing = paymentStatus === 'processing'
+
+  if (items.length === 0) {
+    return <Navigate to="/keranjang" replace />
+  }
+
+  const shipping = SHIPPING.find((option) => option.id === shippingId) || SHIPPING[0]
+  const shippingCost = shipping.price
+  const serviceFee = 1500
+  const grandTotal = cartTotal + shippingCost + serviceFee
+  const isCodBlocked = selectedPaymentMethod === 'cod' && codAvailability !== 'available'
+  const confirmLabel = selectedPaymentMethod === 'cod' ? 'Buat Pesanan' : 'Bayar Sekarang'
+  const fullAddress = `${address.street}, Kec. ${address.district}, Kab. ${address.regency}, ${address.province} ${address.postalCode}`
+  const addressSummary = `${address.name} · ${address.phone} · ${fullAddress}`
+
+  const selectPaymentMethod = (method) => {
+    setSelectedPaymentMethod(method)
+    setPaymentStatus('idle')
+    setPaymentError('')
+  }
+
+  const updateAddressDraft = (event) => {
+    setAddressDraft((current) => ({ ...current, [event.target.name]: event.target.value }))
+  }
+
+  const saveAddressDraft = (event) => {
+    event.preventDefault()
+    setAddress(addressDraft)
+    setCodAvailability('unverified')
+    setPaymentStatus('idle')
+    setPaymentError('')
+    setIsEditingAddress(false)
+    setAddressNotice('Perubahan alamat hanya tersimpan sementara di halaman ini; belum disimpan ke akun.')
+  }
+
+  // BACKEND TODO:
+  // Validate stock, authoritative product prices, address, carrier quote, COD eligibility, and totals before creating an order.
+  // Request transaction details from the backend and receive a Midtrans Snap Token; never use a dummy token.
+  // Initialize Midtrans Snap only with a backend-issued transaction token and handle verified frontend payment results.
+  // Never expose Midtrans Server Key or other secret credentials in frontend code.
+  const handleConfirmPayment = () => {
+    if (isProcessing || isCodBlocked) return
+
+    setPaymentStatus('blocked')
+    setPaymentError(
+      selectedPaymentMethod === 'cod'
+        ? 'Simulasi COD tersedia, tetapi pesanan belum dibuat karena layanan backend belum terhubung.'
+        : 'Pembayaran belum dimulai: belum ada Snap Token dari backend. Tidak ada transaksi yang dibuat.',
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-40 pt-4 sm:px-5 sm:pt-6 md:px-8 md:pb-16 md:pt-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#28633d]">
+            Detail Checkout
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#113B24] sm:text-3xl">
+            Selesaikan Pesanan
+          </h1>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-400 sm:text-xs">
+          <Link to="/keranjang" className="rounded-full bg-gray-100 px-2.5 py-1 hover:text-[#795548]">
+            1. Keranjang
+          </Link>
+          <span aria-hidden="true">→</span>
+          <span className="rounded-full bg-[#795548] px-2.5 py-1 text-white">2. Checkout</span>
+          <span aria-hidden="true" className="hidden sm:inline">→</span>
+          <span className="hidden rounded-full bg-gray-100 px-2.5 py-1 sm:inline">3. Selesai</span>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_340px]">
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF3EE] text-[#14452B]">
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-gray-900">Informasi Pengiriman</h2>
+                  <p className="mt-1 text-sm font-semibold text-[#113B24]">
+                    {address.name} <span className="font-normal text-gray-500">· {address.phone}</span>
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-gray-500">{fullAddress}</p>
+                  {address.note && (
+                    <p className="mt-1 text-xs text-gray-500">Catatan: {address.note}</p>
+                  )}
+                  <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                    Contoh alamat
+                  </span>
+                </div>
+              </div>
+              {!isEditingAddress && (
+                <button
+                  type="button"
+                  className="min-h-10 shrink-0 rounded-lg px-2 text-xs font-semibold text-[#795548] hover:bg-[#f5f0ee]"
+                  onClick={() => {
+                    setAddressDraft(address)
+                    setAddressNotice('')
+                    setIsEditingAddress(true)
+                  }}
+                >
+                  Ubah Alamat
+                </button>
+              )}
+            </div>
+
+            {isEditingAddress && (
+              <form
+                onSubmit={saveAddressDraft}
+                className="mt-4 border-t border-gray-100 pt-4"
+              >
+                {/* BACKEND TODO:
+                    Fetch saved addresses and persist the selected or edited address after ownership and field validation.
+                */}
+                <AddressFields value={addressDraft} onChange={updateAddressDraft} />
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingAddress(false)}
+                    className="min-h-11 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-11 rounded-xl bg-[#14452B] px-4 text-sm font-semibold text-white hover:bg-[#113B24]"
+                  >
+                    Simpan Sementara
+                  </button>
+                </div>
+              </form>
+            )}
+            {addressNotice && (
+              <p role="status" className="mt-3 text-xs leading-relaxed text-amber-800">
+                {addressNotice}
+              </p>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+            <div className="border-b border-gray-100 px-4 py-3 sm:px-5">
+              <h2 className="text-sm font-bold text-gray-900">
+                Ringkasan Produk <span className="font-medium text-gray-400">({cartCount} item)</span>
+              </h2>
+            </div>
+            <ul className="divide-y divide-gray-50">
+              {items.map((item) => (
+                <li key={item.id} className="flex gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-4">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#eef2eb]">
+                    {item.image ? (
+                      <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full items-center justify-center p-1 text-center text-[8px] font-medium text-gray-500">
+                        {(item.imageLabel || item.name).slice(0, 14)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-semibold text-gray-900">{item.name}</p>
+                    <p className="mt-0.5 text-[11px] text-gray-500">
+                      {item.priceLabel || item.unitDetail} · {formatCurrency(item.price)} {item.unit}
+                    </p>
+                    <p className="text-[11px] text-gray-500">Jumlah: {item.quantity}</p>
+                  </div>
+                  <p className="shrink-0 text-right text-sm font-bold text-[#113B24]">
+                    {formatCurrency(item.price * item.quantity)}
+                    <span className="mt-0.5 block text-[10px] font-normal text-gray-500">Subtotal</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex items-center gap-2">
+              <Snowflake className="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <h2 className="text-sm font-bold text-gray-900">Informasi Pengiriman & Logistik</h2>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-amber-800">
+              Biaya dan layanan berikut hanya contoh tampilan, belum merupakan penawaran kurir.
+            </p>
+            {/* BACKEND TODO:
+                Retrieve destination-specific carrier quotes, delivery estimates, fresh/frozen handling, and COD eligibility.
+            */}
+            <fieldset className="mt-3 space-y-2">
+              <legend className="sr-only">Pilih opsi pengiriman contoh</legend>
+              {SHIPPING.map((option) => (
+                <label
+                  key={option.id}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
+                    shippingId === option.id
+                      ? 'border-[#795548] bg-[#f5f0ee]/70'
+                      : 'border-gray-100 hover:border-gray-200'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="shipping"
+                    value={option.id}
+                    checked={shippingId === option.id}
+                    onChange={() => setShippingId(option.id)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#795548]"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
+                      {option.name}
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[9px] font-bold uppercase text-gray-600">
+                        Contoh
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{option.desc}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-xs font-bold text-[#113B24]">
+                    {option.price === 0 ? 'Rp 0' : formatCurrency(option.price)}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </section>
+
+          <PaymentMethodSelector
+            selectedPaymentMethod={selectedPaymentMethod}
+            onSelectPaymentMethod={selectPaymentMethod}
+            selectedBank={selectedBank}
+            onSelectBank={setSelectedBank}
+            selectedEWallet={selectedEWallet}
+            onSelectEWallet={setSelectedEWallet}
+            codAvailability={codAvailability}
+            onCodAvailabilityChange={(value) => {
+              setCodAvailability(value)
+              setPaymentError('')
+              setPaymentStatus('idle')
+            }}
+            addressSummary={addressSummary}
+          />
+        </div>
+
+        <aside className="h-fit lg:sticky lg:top-28">
+          <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="text-sm font-bold text-gray-900">Ringkasan Pembayaran</h2>
+            <dl className="mt-4 space-y-2.5 text-sm">
+              <div className="flex justify-between gap-3 text-gray-600">
+                <dt>Subtotal produk</dt>
+                <dd className="shrink-0 font-semibold text-gray-900">{formatCurrency(cartTotal)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 text-gray-600">
+                <dt>Ongkir contoh ({shipping.name.split(' ')[0]})</dt>
+                <dd className="shrink-0 font-semibold text-gray-900">
+                  {shipping.price === 0 ? 'Rp 0' : formatCurrency(shippingCost)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 text-gray-600">
+                <dt>Biaya layanan contoh</dt>
+                <dd className="shrink-0 font-semibold text-gray-900">{formatCurrency(serviceFee)}</dd>
+              </div>
+              {selectedPaymentMethod === 'cod' && (
+                <div className="flex justify-between gap-3 text-gray-600">
+                  <dt>Biaya tambahan COD</dt>
+                  <dd className="shrink-0 text-right font-medium">Belum ditetapkan</dd>
+                </div>
+              )}
+              <div className="border-t border-gray-100 pt-3">
+                <div className="flex justify-between gap-3">
+                  <dt className="font-bold text-gray-900">Total contoh</dt>
+                  <dd className="shrink-0 text-lg font-bold text-[#113B24]">{formatCurrency(grandTotal)}</dd>
+                </div>
+              </div>
+            </dl>
+            <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
+              Total dan biaya di atas adalah perhitungan frontend sementara. Backend harus
+              memvalidasi ulang harga, ongkir, diskon, dan total akhir.
+            </p>
+
+            {paymentError && (
+              <p id="payment-action-status" role="alert" className="mt-4 rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
+                {paymentError}
+              </p>
+            )}
+
+            <motion.button
+              type="button"
+              whileTap={isCodBlocked || isProcessing ? undefined : { scale: 0.98 }}
+              onClick={handleConfirmPayment}
+              disabled={isProcessing || isCodBlocked}
+              className="mt-5 min-h-12 w-full rounded-2xl bg-[#795548] px-3 py-3.5 text-sm font-semibold text-white shadow-md transition hover:bg-[#5d4037] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 disabled:shadow-none"
+            >
+              {isProcessing ? 'Memproses...' : `${confirmLabel} · ${formatCurrency(grandTotal)}`}
+            </motion.button>
+
+            {selectedPaymentMethod === 'cod' && isCodBlocked && (
+              <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-500">
+                Tombol aktif setelah backend mengonfirmasi COD tersedia untuk alamat ini.
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { icon: BadgeCheck, label: 'Mitra contoh' },
+                { icon: Snowflake, label: 'Rantai dingin' },
+                { icon: ShieldCheck, label: 'Metode aman' },
+              ].map(({ icon: Icon, label }) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#F7F9F6] px-2 py-1 text-[10px] font-medium text-gray-600"
+                >
+                  <Icon className="h-3 w-3 text-[#14452B]" aria-hidden="true" />
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            {import.meta.env.DEV && (
+              <details className="mt-4 rounded-xl border border-dashed border-gray-300 p-3">
+                <summary className="cursor-pointer text-xs font-semibold text-gray-700">
+                  Pratinjau hasil pembayaran (simulasi developer)
+                </summary>
+                <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
+                  Hanya untuk memeriksa tampilan status. Tidak membuat pesanan, token, QR, atau
+                  transaksi.
+                </p>
+                <div className="mt-2 grid gap-1.5">
+                  {PAYMENT_PREVIEWS.map((preview) => (
+                    <button
+                      key={preview.status}
+                      type="button"
+                      onClick={() =>
+                        navigate(`/pembayaran/hasil?preview=1&status=${preview.status}`, {
+                          state: { amount: grandTotal },
+                        })
+                      }
+                      className="min-h-9 rounded-lg bg-gray-50 px-3 text-left text-xs font-medium text-gray-700 hover:bg-gray-100"
+                    >
+                      {preview.label}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      <div
+        className="fixed inset-x-0 z-40 border-t border-gray-100 bg-white/95 px-4 py-3 backdrop-blur md:hidden"
+        style={{ bottom: 'calc(64px + env(safe-area-inset-bottom))' }}
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] text-gray-500">Total contoh</p>
+            <p className="text-base font-bold text-[#113B24]">{formatCurrency(grandTotal)}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleConfirmPayment}
+            disabled={isProcessing || isCodBlocked}
+            className="min-h-11 shrink-0 rounded-xl bg-[#795548] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5d4037] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
+          >
+            {isProcessing ? 'Memproses...' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+// frontend/src/pages/PaymentResultPage.jsx
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { BadgeCheck, Clock3, CircleAlert, RotateCcw, ArrowLeft, Truck } from 'lucide-react'
+import formatCurrency from '../utils/formatCurrency'
+import { useCart } from '../context/CartContext'
+
+const RESULTS = {
+  success: {
+    title: 'Pembayaran Berhasil!',
+    description: 'Terima kasih telah berbelanja di BumiKopyor. Pesanan kamu sedang diproses.',
+    status: 'Berhasil — simulasi',
+    icon: BadgeCheck,
+    tone: 'emerald',
+    method: 'Pembayaran online',
+  },
+  confirming: {
+    title: 'Menunggu Konfirmasi',
+    description: 'Status pembayaran perlu dikonfirmasi oleh backend; tidak ada transaksi yang diproses dalam pratinjau ini.',
+    status: 'Menunggu konfirmasi — simulasi',
+    icon: Clock3,
+    tone: 'amber',
+    method: 'Pembayaran online',
+  },
+  pending: {
+    title: 'Menunggu Pembayaran',
+    description: 'Silakan selesaikan pembayaran sesuai instruksi yang nantinya diberikan oleh Midtrans.',
+    status: 'Menunggu — simulasi',
+    icon: Clock3,
+    tone: 'amber',
+    method: 'Pembayaran online',
+  },
+  failed: {
+    title: 'Pembayaran Belum Berhasil',
+    description: 'Pembayaran belum dapat diselesaikan. Silakan periksa kembali metode pembayaran atau coba kembali.',
+    status: 'Gagal — simulasi',
+    icon: CircleAlert,
+    tone: 'rose',
+    method: 'Pembayaran online',
+  },
+  expired: {
+    title: 'Batas Waktu Pembayaran Berakhir',
+    description: 'Status kedaluwarsa ini hanya pratinjau; tidak ada transaksi yang dibuat.',
+    status: 'Kedaluwarsa — simulasi',
+    icon: Clock3,
+    tone: 'rose',
+    method: 'Pembayaran online',
+  },
+  'cod-created': {
+    title: 'Pesanan Berhasil Dibuat!',
+    description: 'Pesanan kamu telah diterima. Pembayaran dilakukan ketika pesanan sampai di alamat tujuan.',
+    status: 'Pesanan COD dibuat — simulasi',
+    icon: Truck,
+    tone: 'emerald',
+    method: 'Bayar di Tempat (COD)',
+  },
+}
+
+const TONES = {
+  emerald: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  amber: 'bg-amber-50 text-amber-900 ring-amber-200',
+  rose: 'bg-rose-50 text-rose-800 ring-rose-200',
+}
+
+export default function PaymentResultPage() {
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const { cartTotal } = useCart()
+  const isPreview = import.meta.env.DEV && searchParams.get('preview') === '1'
+  const result = isPreview ? RESULTS[searchParams.get('status')] : null
+  const Icon = result?.icon
+  const amount = location.state?.amount ?? cartTotal
+
+  // BACKEND TODO:
+  // Read authoritative transaction status, method, order number, amount, and timestamp from a server-verified order.
+  // Handle Midtrans callbacks and pending, successful, failed, and expired states without trusting query parameters.
+
+  if (!result) {
+    return (
+      <section className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
+        <CircleAlert className="h-10 w-10 text-amber-700" aria-hidden="true" />
+        <h1 className="mt-4 text-2xl font-bold text-[#113B24]">Hasil pembayaran belum tersedia</h1>
+        <p role="status" className="mt-2 text-sm leading-relaxed text-gray-600">
+          Belum ada transaksi yang diproses. Status pembayaran hanya dapat ditampilkan setelah
+          backend memverifikasi transaksi.
+        </p>
+        <Link
+          to="/checkout"
+          className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#14452B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#113B24]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Kembali ke checkout
+        </Link>
+      </section>
+    )
+  }
+
+  return (
+    <section className="mx-auto max-w-2xl px-4 pb-32 pt-8 sm:px-6 sm:pb-20 md:pt-12">
+      <div className={`rounded-3xl p-5 text-center ring-1 sm:p-8 ${TONES[result.tone]}`}>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white">
+          <Icon className="h-7 w-7" aria-hidden="true" />
+        </div>
+        <p className="mt-4 inline-flex rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wide">
+          Pratinjau simulasi frontend · Tidak ada transaksi nyata
+        </p>
+        <h1 className="mt-4 text-2xl font-bold sm:text-3xl">{result.title}</h1>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed">{result.description}</p>
+      </div>
+
+      <dl className="mt-5 space-y-3 rounded-2xl border border-gray-100 bg-white p-4 text-sm shadow-sm sm:p-6">
+        <div className="flex justify-between gap-4">
+          <dt className="text-gray-500">Nomor pesanan</dt>
+          <dd className="text-right font-semibold text-gray-800">Belum tersedia</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-gray-500">Metode pembayaran</dt>
+          <dd className="text-right font-semibold text-gray-800">{result.method}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-gray-500">Total pratinjau keranjang</dt>
+          <dd className="text-right font-semibold text-gray-800">{formatCurrency(amount)}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-gray-500">Tanggal transaksi</dt>
+          <dd className="text-right font-semibold text-gray-800">Tidak ada transaksi nyata</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-gray-100 pt-3">
+          <dt className="text-gray-500">Status</dt>
+          <dd className="text-right font-bold text-[#14452B]">{result.status}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+        {result.tone === 'rose' ? (
+          <Link
+            to="/checkout"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#14452B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#113B24]"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Coba lagi
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled
+            title="Detail pesanan akan tersedia setelah backend terhubung."
+            className="min-h-11 flex-1 rounded-xl bg-gray-100 px-5 py-3 text-sm font-semibold text-gray-500"
+          >
+            Lihat Detail Pesanan
+          </button>
+        )}
+        <Link
+          to="/"
+          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+        >
+          Kembali ke beranda
+        </Link>
+      </div>
+    </section>
+  )
+}
+import {
+  Building2,
+  CreditCard,
+  Landmark,
+  QrCode,
+  ShieldCheck,
+  Truck,
+  Wallet,
+} from 'lucide-react'
+
+const BANKS = [
+  { id: 'bca', name: 'BCA Virtual Account', code: 'BCA' },
+  { id: 'mandiri', name: 'Mandiri Virtual Account', code: 'MANDIRI' },
+  { id: 'bni', name: 'BNI Virtual Account', code: 'BNI' },
+  { id: 'bri', name: 'BRI Virtual Account', code: 'BRI' },
+]
+
+const EWALLETS = [
+  { id: 'gopay', name: 'GoPay' },
+  { id: 'shopeepay', name: 'ShopeePay' },
+]
+
+function PaymentOption({ id, selected, title, description, icon: Icon, onSelect, children }) {
+  return (
+    <div
+      className={`overflow-hidden rounded-2xl border transition ${
+        selected ? 'border-[#14452B] bg-[#F3F8F4]' : 'border-gray-200 bg-white'
+      }`}
+    >
+      <label htmlFor={`payment-${id}`} className="flex cursor-pointer items-start gap-3 p-4">
+        <input
+          id={`payment-${id}`}
+          name="payment-method"
+          type="radio"
+          checked={selected}
+          onChange={onSelect}
+          className="mt-1 h-4 w-4 shrink-0 accent-[#14452B]"
+        />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EBF3EE] text-[#14452B]">
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-gray-900">{title}</span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{description}</span>
+        </span>
+      </label>
+      {selected && children && (
+        <div className="border-t border-gray-200/80 px-4 pb-4 pt-3 sm:ml-[4.25rem] sm:pl-0">
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function PaymentMethodSelector({
+  selectedPaymentMethod,
+  onSelectPaymentMethod,
+  selectedBank,
+  onSelectBank,
+  selectedEWallet,
+  onSelectEWallet,
+  codAvailability,
+  onCodAvailabilityChange,
+  addressSummary,
+}) {
+  return (
+    <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+      <div>
+        <h2 className="text-sm font-bold text-gray-900">Metode Pembayaran</h2>
+        <p className="mt-1 text-xs text-gray-500">
+          Pembayaran online disiapkan untuk Midtrans. Belum ada pembayaran yang diproses.
+        </p>
+      </div>
+
+      <div className="mt-4">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#14452B]">
+          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          Online · Midtrans
+        </h3>
+        <fieldset className="space-y-2.5">
+          <legend className="sr-only">Pilih metode pembayaran online</legend>
+
+          <PaymentOption
+            id="va"
+            selected={selectedPaymentMethod === 'va'}
+            title="Transfer Virtual Account"
+            description="BCA, Mandiri, BNI, BRI"
+            icon={Landmark}
+            onSelect={() => onSelectPaymentMethod('va')}
+          >
+            <fieldset>
+              <legend className="text-xs font-semibold text-gray-700">Pilih bank</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {BANKS.map((bank) => (
+                  <label
+                    key={bank.id}
+                    htmlFor={`bank-${bank.id}`}
+                    className={`flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs transition ${
+                      selectedBank === bank.id
+                        ? 'border-[#14452B] bg-white text-[#14452B]'
+                        : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    <input
+                      id={`bank-${bank.id}`}
+                      type="radio"
+                      name="virtual-account-bank"
+                      value={bank.id}
+                      checked={selectedBank === bank.id}
+                      onChange={() => onSelectBank(bank.id)}
+                      className="h-4 w-4 shrink-0 accent-[#14452B]"
+                    />
+                    <span className="inline-flex h-7 min-w-10 items-center justify-center rounded-md bg-[#F3F7F4] px-1.5 text-[9px] font-extrabold tracking-wide text-[#14452B]">
+                      {bank.code}
+                    </span>
+                    <span className="font-medium">{bank.name}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <p role="status" className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-gray-500">
+              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#14452B]" aria-hidden="true" />
+              Nomor Virtual Account hanya dapat ditampilkan setelah backend menerima Snap Token.
+            </p>
+          </PaymentOption>
+
+          <PaymentOption
+            id="qris"
+            selected={selectedPaymentMethod === 'qris'}
+            title="QRIS"
+            description="GoPay, ShopeePay, dan aplikasi lain yang mendukung QRIS"
+            icon={QrCode}
+            onSelect={() => onSelectPaymentMethod('qris')}
+          >
+            <div className="flex items-start gap-3 rounded-xl border border-dashed border-gray-300 bg-white p-3">
+              <QrCode className="mt-0.5 h-5 w-5 shrink-0 text-gray-400" aria-hidden="true" />
+              <p className="text-xs leading-relaxed text-gray-600">
+                QR pembayaran akan tersedia setelah transaksi dibuat oleh backend. Tidak ada QR
+                transaksi pada pratinjau ini.
+              </p>
+            </div>
+          </PaymentOption>
+
+          <PaymentOption
+            id="ewallet"
+            selected={selectedPaymentMethod === 'ewallet'}
+            title="E-Wallet"
+            description="GoPay, ShopeePay, atau metode lain jika diaktifkan pada akun Midtrans"
+            icon={Wallet}
+            onSelect={() => onSelectPaymentMethod('ewallet')}
+          >
+            <fieldset>
+              <legend className="text-xs font-semibold text-gray-700">Pilih e-wallet</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {EWALLETS.map((wallet) => (
+                  <label
+                    key={wallet.id}
+                    htmlFor={`wallet-${wallet.id}`}
+                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                      selectedEWallet === wallet.id
+                        ? 'border-[#14452B] bg-white text-[#14452B]'
+                        : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    <input
+                      id={`wallet-${wallet.id}`}
+                      type="radio"
+                      name="ewallet-provider"
+                      value={wallet.id}
+                      checked={selectedEWallet === wallet.id}
+                      onChange={() => onSelectEWallet(wallet.id)}
+                      className="h-4 w-4 shrink-0 accent-[#14452B]"
+                    />
+                    {wallet.name}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-gray-500">
+                Metode yang benar-benar aktif mengikuti konfigurasi Midtrans dari backend.
+              </p>
+            </fieldset>
+          </PaymentOption>
+
+          <PaymentOption
+            id="card"
+            selected={selectedPaymentMethod === 'card'}
+            title="Kartu Kredit / Debit"
+            description="Visa, Mastercard"
+            icon={CreditCard}
+            onSelect={() => onSelectPaymentMethod('card')}
+          >
+            <p className="rounded-xl bg-white px-3 py-2.5 text-xs leading-relaxed text-gray-600">
+              Informasi kartu tidak dimasukkan atau disimpan di halaman ini. Jika tersedia,
+              pembayaran kartu akan ditangani oleh halaman/komponen resmi Midtrans.
+            </p>
+          </PaymentOption>
+        </fieldset>
+      </div>
+
+      <div className="mt-5 border-t border-gray-100 pt-4">
+        <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#14452B]">
+          <Truck className="h-4 w-4" aria-hidden="true" />
+          Offline
+        </h3>
+        <PaymentOption
+          id="cod"
+          selected={selectedPaymentMethod === 'cod'}
+          title="Bayar di Tempat (COD)"
+          description="Tersedia hanya untuk area pengiriman yang mendukung"
+          icon={Truck}
+          onSelect={() => onSelectPaymentMethod('cod')}
+        >
+          <div className="space-y-3">
+            <div className="rounded-xl bg-white p-3">
+              <p className="text-xs font-semibold text-gray-800">Alamat pengiriman</p>
+              <p className="mt-1 text-xs leading-relaxed text-gray-600">{addressSummary}</p>
+            </div>
+
+            {codAvailability === 'available' ? (
+              <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-800">
+                Area ini ditandai tersedia dalam simulasi lokal. Pesanan COD tetap belum dapat
+                dibuat tanpa backend.
+              </p>
+            ) : codAvailability === 'unavailable' ? (
+              <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
+                Maaf, metode COD belum tersedia untuk alamat pengiriman ini. Silakan pilih metode
+                pembayaran online.
+              </p>
+            ) : (
+              <p role="status" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
+                Ketersediaan COD belum dapat dikonfirmasi untuk alamat ini. Silakan pilih metode
+                pembayaran online.
+              </p>
+            )}
+
+            <div className="rounded-xl border border-gray-100 bg-white px-3 py-2.5 text-xs text-gray-600">
+              <p>Pembayaran dilakukan saat pesanan diterima.</p>
+              <p className="mt-1">Biaya tambahan COD belum ditetapkan dan tidak termasuk dalam total.</p>
+            </div>
+
+            {import.meta.env.DEV && (
+              <label className="block rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-3 text-xs text-amber-950">
+                <span className="font-semibold">Simulasi ketersediaan COD (development)</span>
+                <select
+                  aria-label="Simulasi ketersediaan COD"
+                  value={codAvailability}
+                  onChange={(event) => onCodAvailabilityChange(event.target.value)}
+                  className="mt-2 block min-h-10 w-full rounded-lg border border-amber-200 bg-white px-3 text-gray-800"
+                >
+                  <option value="unverified">Belum diverifikasi</option>
+                  <option value="available">Tersedia — simulasi</option>
+                  <option value="unavailable">Tidak tersedia — simulasi</option>
+                </select>
+                <span className="mt-2 block leading-relaxed">
+                  Pilihan ini hanya untuk melihat UI; tidak memeriksa alamat nyata dan tidak membuat
+                  pesanan.
+                </span>
+              </label>
+            )}
+          </div>
+        </PaymentOption>
+      </div>
+    </section>
+  )
+}
+// frontend/src/context/CartContext.jsx
+import { createContext, useContext, useMemo, useState, useCallback } from 'react'
+
+const CartContext = createContext(null)
+
+export function CartProvider({ children }) {
+  const [items, setItems] = useState([])
+
+  // BACKEND TODO:
+  // Persist cart mutations to the user/session cart and validate product availability, quantity, and prices server-side.
+  const addToCart = useCallback((product, qty = 1) => {
+    if (!product?.id) return
+    setItems((prev) => {
+      const existing = prev.find((i) => i.id === product.id)
+      if (existing) {
+        return prev.map((i) =>
+          i.id === product.id ? { ...i, quantity: i.quantity + qty } : i,
+        )
+      }
+      return [
+        ...prev,
+        {
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          unit: product.unit,
+          imageLabel: product.imageLabel || product.name,
+          image: product.image,
+          farmer: product.farmer,
+          quantity: qty,
+        },
+      ]
+    })
+  }, [])
+
+  const removeFromCart = useCallback((id) => {
+    setItems((prev) => prev.filter((i) => i.id !== id))
+  }, [])
+
+  const updateQuantity = useCallback((id, quantity) => {
+    setItems((prev) => {
+      if (quantity <= 0) return prev.filter((i) => i.id !== id)
+      return prev.map((i) => (i.id === id ? { ...i, quantity } : i))
+    })
+  }, [])
+
+  const clearCart = useCallback(() => setItems([]), [])
+
+  const cartCount = useMemo(
+    () => items.reduce((sum, i) => sum + i.quantity, 0),
+    [items],
+  )
+
+  const cartTotal = useMemo(
+    () => items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+    [items],
+  )
+
+  const value = useMemo(
+    () => ({
+      items,
+      cartCount,
+      cartTotal,
+      addToCart,
+      removeFromCart,
+      updateQuantity,
+      clearCart,
+    }),
+    [items, cartCount, cartTotal, addToCart, removeFromCart, updateQuantity, clearCart],
+  )
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useCart() {
+  const ctx = useContext(CartContext)
+  if (!ctx) throw new Error('useCart harus dipakai di dalam CartProvider')
+  return ctx
+}
+// frontend/src/App.jsx
+import { lazy } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AuthProvider } from './context/AuthContext'
+import { CartProvider } from './context/CartContext'
+import Layout from './components/Layout'
+import RequireAdmin from './components/RequireAdmin'
+import AdminLayout from './components/AdminLayout'
+import NotFoundPage from './pages/NotFoundPage'
+
+import './App.css'
+
+const HomePage = lazy(() => import('./pages/HomePage'))
+const CatalogPage = lazy(() => import('./pages/CatalogPage'))
+const KebunPage = lazy(() => import('./pages/KebunPage'))
+const EdukasiPage = lazy(() => import('./pages/EdukasiPage'))
+const EdukasiDetailPage = lazy(() => import('./pages/EdukasiDetailPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
+const AdminProdukPage = lazy(() => import('./pages/admin/AdminProdukPage'))
+const AdminMitraPage = lazy(() => import('./pages/admin/AdminMitraPage'))
+const AdminPesananPage = lazy(() => import('./pages/admin/AdminPesananPage'))
+const AdminEdukasiPage = lazy(() => import('./pages/admin/AdminEdukasiPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
+const PaymentResultPage = lazy(() => import('./pages/PaymentResultPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <CartProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/produk" element={<CatalogPage />} />
+              <Route path="/katalog" element={<CatalogPage />} />
+              <Route path="/produk/:id" element={<ProductDetailPage />} />
+              <Route path="/kebun" element={<KebunPage />} />
+              <Route path="/edukasi" element={<EdukasiPage />} />
+              <Route path="/edukasi/:id" element={<EdukasiDetailPage />} />
+              <Route path="/masuk" element={<LoginPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/daftar" element={<RegisterPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/profil" element={<ProfilePage />} />
+              <Route path="/syarat-ketentuan" element={<LegalPage />} />
+              <Route path="/kebijakan-privasi" element={<LegalPage />} />
+              <Route path="/admin/masuk" element={<AdminLoginPage />} />
+              <Route element={<RequireAdmin />}>
+                <Route element={<AdminLayout />}>
+                  <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/admin/produk" element={<AdminProdukPage />} />
+                  <Route path="/admin/mitra" element={<AdminMitraPage />} />
+                  <Route path="/admin/pesanan" element={<AdminPesananPage />} />
+                  <Route path="/admin/edukasi" element={<AdminEdukasiPage />} />
+                </Route>
+              </Route>
+              <Route path="/keranjang" element={<CartPage />} />
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/pembayaran/hasil" element={<PaymentResultPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </CartProvider>
+    </AuthProvider>
+  )
+}
