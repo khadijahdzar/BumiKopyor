@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import GoogleAuthButton from '../components/GoogleAuthButton'
 
 export default function LoginPage() {
-  const { isAuthenticated, isAdmin } = useAuth()
+  const { isAuthenticated, isAdmin, signInWithGoogle } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -29,6 +29,17 @@ export default function LoginPage() {
       setError('Login belum dapat dilakukan karena layanan autentikasi belum terhubung.')
       setLoading(false)
     }, 400)
+  }
+
+  const handleGoogleAuth = async (credential) => {
+    setError('')
+    try {
+      await signInWithGoogle(credential)
+      return true
+    } catch (authError) {
+      setError(authError.message || 'Login Google gagal. Silakan coba kembali.')
+      return false
+    }
   }
 
   return (
@@ -128,10 +139,10 @@ export default function LoginPage() {
               ATAU
               <span className="h-px flex-1 bg-gray-200" />
             </div>
-            <GoogleAuthButton label="Lanjutkan dengan Google" />
+            <GoogleAuthButton label="Lanjutkan dengan Google" onGoogleAuth={handleGoogleAuth} />
 
             <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-400">
-              Formulir ini belum mengautentikasi pengguna. Login memerlukan layanan autentikasi yang terhubung.
+              Login dengan email dan kata sandi belum tersedia. Login Google diverifikasi oleh backend.
             </p>
             <p className="mt-6 text-center text-sm text-gray-500">
               Belum punya akun? <Link to="/daftar" className="font-semibold text-[#14452B] hover:underline">Daftar sekarang</Link>
