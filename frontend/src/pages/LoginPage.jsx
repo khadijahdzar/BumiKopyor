@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowRight, Eye, EyeOff, Leaf, Lock, Mail } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import GoogleAuthButton from '../components/GoogleAuthButton'
+import AuthPageLayout from '../components/AuthPageLayout'
 
 export default function LoginPage() {
-  const { isAuthenticated, isAdmin, signInWithGoogle } = useAuth()
+  const { isAuthenticated, isAdmin, signInWithGoogle, signInWithPassword } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -15,20 +16,20 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
 
   if (isAuthenticated) {
-    return <Navigate to={isAdmin ? '/admin' : '/'} replace />
+    return <Navigate to={isAdmin ? '/admin' : '/profil'} replace />
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
     setLoading(true)
-
-    // BACKEND TODO:
-    // Verify credentials through the authentication API, establish a secure session, and return a server-verified user role.
-    setTimeout(() => {
-      setError('Login belum dapat dilakukan karena layanan autentikasi belum terhubung.')
+    try {
+      await signInWithPassword(email, password)
+    } catch (authError) {
+      setError(authError.message || 'Login gagal. Periksa kembali email dan kata sandi.')
+    } finally {
       setLoading(false)
-    }, 400)
+    }
   }
 
   const handleGoogleAuth = async (credential) => {
@@ -43,44 +44,29 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-14 pt-5 sm:px-6 md:px-8 md:pb-20 md:pt-8">
-      <div className="mx-auto grid max-w-5xl overflow-hidden rounded-[28px] border border-gray-100 bg-white shadow-[0_12px_48px_rgba(17,59,36,0.08)] lg:grid-cols-2">
-        <section className="relative isolate flex min-h-[270px] items-end overflow-hidden bg-[#0d2e1c] p-6 sm:min-h-[340px] sm:p-9 lg:min-h-[620px] lg:p-10">
-          <img
-            src="/assets/slide-show-logindaftar.jpeg"
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 -z-20 h-full w-full object-contain"
-          />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0d2e1c]/95 via-[#0d2e1c]/50 to-[#0d2e1c]/15" />
-          <div className="max-w-md text-white">
-            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/80">
-              <Leaf className="h-4 w-4" />
-              BumiKopyor
-            </span>
-            <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-              Senang melihatmu kembali.
-            </h1>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/75">
-              Temukan kopyor asli Pati dan produk pilihan langsung dari petani mitra.
-            </p>
-          </div>
-        </section>
-
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="flex items-center px-6 py-9 sm:px-10 lg:px-12"
-        >
-          <div className="mx-auto w-full max-w-md">
+    <AuthPageLayout activeTab="login">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#28633d]">Akun BumiKopyor</p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#113B24] sm:text-3xl">Selamat Datang Kembali</h2>
             <p className="mt-2 text-sm leading-relaxed text-gray-500">
               Masuk untuk melanjutkan menjelajahi produk dan kebun mitra.
             </p>
 
-            <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            <div className="mt-6">
+              <GoogleAuthButton label="Masuk dengan Google" onGoogleAuth={handleGoogleAuth} />
+            </div>
+
+            <div className="my-5 flex items-center gap-3 text-[10px] font-bold tracking-[0.16em] text-gray-400">
+              <span className="h-px flex-1 bg-gray-200" />
+              ATAU
+              <span className="h-px flex-1 bg-gray-200" />
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-gray-700">Email</label>
                 <div className="relative">
@@ -134,22 +120,10 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <div className="my-5 flex items-center gap-3 text-[10px] font-bold tracking-[0.16em] text-gray-400">
-              <span className="h-px flex-1 bg-gray-200" />
-              ATAU
-              <span className="h-px flex-1 bg-gray-200" />
-            </div>
-            <GoogleAuthButton label="Lanjutkan dengan Google" onGoogleAuth={handleGoogleAuth} />
-
-            <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-400">
-              Login dengan email dan kata sandi belum tersedia. Login Google diverifikasi oleh backend.
-            </p>
             <p className="mt-6 text-center text-sm text-gray-500">
-              Belum punya akun? <Link to="/daftar" className="font-semibold text-[#14452B] hover:underline">Daftar sekarang</Link>
+              Belum punya akun? <Link to="/daftar" className="font-semibold text-[#14452B] hover:underline">Daftar</Link>
             </p>
-          </div>
-        </motion.section>
-      </div>
-    </div>
+      </motion.div>
+    </AuthPageLayout>
   )
 }

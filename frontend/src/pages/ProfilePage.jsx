@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { apiRequest } from '../utils/apiClient'
 import formatCurrency from '../utils/formatCurrency'
+import GoogleAuthButton from '../components/GoogleAuthButton'
 
 const INITIAL_PROFILE = {
   name: '',
@@ -120,8 +121,23 @@ function inputClass(disabled = false) {
   return `mt-1.5 min-h-11 w-full rounded-xl border border-gray-200 px-3 text-sm text-gray-800 outline-none transition focus:border-[#14452B] focus:ring-2 focus:ring-[#14452B]/10 ${disabled ? 'bg-gray-50 text-gray-500' : 'bg-white'}`
 }
 
+function readImageAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+      } else {
+        reject(new Error('Foto profil gagal dibaca.'))
+      }
+    }
+    reader.onerror = () => reject(new Error('Foto profil gagal dibaca.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 export default function ProfilePage() {
-  const { user, isAuthenticated, isAuthLoading, logout } = useAuth()
+  const { user, isAuthenticated, isAuthLoading, logout, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
   const initialProfile = useMemo(() => ({
     ...INITIAL_PROFILE,
@@ -145,12 +161,6 @@ export default function ProfilePage() {
   const [showPasswords, setShowPasswords] = useState(false)
 
   useEffect(() => {
-    if (draft.photoUrl.startsWith('blob:')) {
-      return () => URL.revokeObjectURL(draft.photoUrl)
-    }
-  }, [draft.photoUrl])
-
-  useEffect(() => {
     if (isAuthLoading) return
     let active = true
     if (!isAuthenticated) return () => { active = false }
@@ -165,7 +175,7 @@ export default function ProfilePage() {
             phone: result.phone || '',
             birthday: result.birthday || '',
             gender: result.gender || '',
-            photoUrl: result.avatarUrl || '',
+            photoUrl: result.avatarUrl || user?.picture || '',
             city: result.city || '',
             bio: result.bio || '',
           }
@@ -174,25 +184,35 @@ export default function ProfilePage() {
           setAddresses((result.addresses || []).map(mapAddress))
         })
         .catch((loadError) => {
-          if (active) setNotice(loadError.message || 'Profil gagal dimuat dari server.')
+          if (active) {
+            setProfile(initialProfile)
+            setDraft(initialProfile)
+            setAddresses([])
+            setNotice(loadError.message || 'Profil gagal dimuat dari server.')
+          }
         }),
       apiRequest('/api/payments/my-orders')
         .then((result) => {
           if (active) setOrders(result.map(mapOrder))
         })
         .catch((loadError) => {
-          if (active) setNotice(loadError.message || 'Riwayat pesanan gagal dimuat dari server.')
+          if (active) {
+            setOrders([])
+            setNotice(loadError.message || 'Riwayat pesanan gagal dimuat dari server.')
+          }
         }),
     ]).finally(() => {
       if (active) setLoadedEmail(user?.email || '')
     })
     return () => { active = false }
-  }, [isAuthenticated, isAuthLoading, user?.email, user?.name])
+  }, [initialProfile, isAuthenticated, isAuthLoading, user?.email, user?.name, user?.picture])
 
   const profileLoading = isAuthLoading || (isAuthenticated && loadedEmail !== (user?.email || ''))
-  const displayProfile = isAuthenticated ? profile : initialProfile
-  const visibleAddresses = isAuthenticated ? addresses : []
-  const filteredOrders = isAuthenticated
+  const displayProfile = isAuthenticated && !profileLoading
+    ? profile
+    : initialProfile
+  const visibleAddresses = isAuthenticated && !profileLoading ? addresses : []
+  const filteredOrders = isAuthenticated && !profileLoading
     ? orders.filter((order) => orderFilter === 'all' || order.status === orderFilter)
     : []
 
@@ -213,11 +233,11 @@ export default function ProfilePage() {
     setNotice('Perubahan profil dibatalkan.')
   }
 
-  const handlePhotoChange = (event) => {
+  const handlePhotoChange = async (event) => {
     const file = event.target.files?.[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setNotice('Pilih berkas gambar yang valid.')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setNotice('Gunakan foto berformat JPG, PNG, atau WebP.')
       event.target.value = ''
       return
     }
@@ -226,8 +246,14 @@ export default function ProfilePage() {
       event.target.value = ''
       return
     }
-    setDraft((current) => ({ ...current, photoUrl: URL.createObjectURL(file) }))
-    setNotice('')
+    try {
+      const photoUrl = await readImageAsDataUrl(file)
+      setDraft((current) => ({ ...current, photoUrl }))
+      setNotice('Foto siap disimpan bersama perubahan profil.')
+    } catch (photoError) {
+      setNotice(photoError.message || 'Foto profil gagal dibaca.')
+      event.target.value = ''
+    }
   }
 
   const handleProfileSave = async (event) => {
@@ -243,7 +269,7 @@ export default function ProfilePage() {
     setSaving(true)
     setNotice('')
     try {
-      const avatarUrl = draft.photoUrl.startsWith('blob:') ? profile.photoUrl : draft.photoUrl
+      const avatarUrl = draft.photoUrl
       const result = await apiRequest('/api/auth/profile', {
         method: 'PUT',
         body: JSON.stringify({
@@ -276,9 +302,7 @@ export default function ProfilePage() {
       setDraft(savedProfile)
       setAddresses((result.addresses || []).map(mapAddress))
       setEditing(false)
-      setNotice(draft.photoUrl.startsWith('blob:')
-        ? 'Profil tersimpan. Foto yang baru dipilih hanya pratinjau lokal dan belum diunggah.'
-        : 'Perubahan profil berhasil disimpan.')
+      setNotice('Perubahan profil dan foto berhasil disimpan.')
     } catch (saveError) {
       setNotice(saveError.message || 'Profil gagal disimpan.')
     } finally {
@@ -314,7 +338,7 @@ export default function ProfilePage() {
         birthday: profile.birthday,
         gender: profile.gender,
         bio: profile.bio || '',
-        avatarUrl: profile.photoUrl.startsWith('blob:') ? '' : profile.photoUrl,
+        avatarUrl: profile.photoUrl,
         addresses: nextAddresses.map((address) => ({
           id: address.id,
           label: 'Pengiriman',
@@ -431,6 +455,52 @@ export default function ProfilePage() {
     }
   }
 
+  const handleGoogleAuth = async (credential) => {
+    try {
+      await signInWithGoogle(credential)
+      setNotice('')
+      return true
+    } catch (authError) {
+      setNotice(authError.message || 'Login Google gagal. Silakan coba kembali.')
+      return false
+    }
+  }
+
+  if (isAuthLoading) {
+    return <div role="status" className="mx-auto max-w-7xl px-4 py-16 text-center text-sm text-gray-500">Memeriksa sesi akun...</div>
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:px-8 md:py-16">
+        <section className="mx-auto max-w-md rounded-3xl border border-[#e7ece7] bg-white p-6 text-center shadow-sm sm:p-8">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EBF3EE] text-[#14452B]">
+            <CircleUserRound className="h-8 w-8" />
+          </span>
+          <h1 className="mt-5 text-2xl font-bold tracking-tight text-[#113B24]">Masuk ke akun BumiKopyor</h1>
+          <p className="mt-2 text-sm leading-relaxed text-gray-500">
+            Masuk untuk melihat profil, alamat pengiriman, dan riwayat pesanan Anda.
+          </p>
+          <div className="mt-6">
+            <GoogleAuthButton label="Masuk dengan Google" onGoogleAuth={handleGoogleAuth} />
+          </div>
+          {notice && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{notice}</p>}
+          <div className="mt-5 flex items-center gap-3 text-[10px] font-bold tracking-[0.16em] text-gray-400">
+            <span className="h-px flex-1 bg-gray-200" />
+            ATAU
+            <span className="h-px flex-1 bg-gray-200" />
+          </div>
+          <Link to="/masuk" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#14452B] px-4 text-sm font-semibold text-white transition hover:bg-[#113B24]">
+            Masuk dengan email dan kata sandi <ArrowRight className="h-4 w-4" />
+          </Link>
+          <p className="mt-5 text-xs text-gray-500">
+            Belum punya akun? <Link to="/daftar" className="font-semibold text-[#14452B] hover:underline">Daftar</Link>
+          </p>
+        </section>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:px-8 md:pb-20 md:pt-8">
       <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-1.5 text-xs text-gray-500">
@@ -499,9 +569,9 @@ export default function ProfilePage() {
                     <div>
                       <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-[#14452B] hover:bg-gray-50">
                         <Camera className="h-4 w-4" /> Pilih Foto Profil
-                        <input type="file" accept="image/*" onChange={handlePhotoChange} className="sr-only" />
+                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} className="sr-only" />
                       </label>
-                      <p className="mt-1.5 text-[10px] text-gray-500">Pratinjau lokal, maksimum 3 MB. Foto tidak diunggah.</p>
+                      <p className="mt-1.5 text-[10px] text-gray-500">Foto JPG, PNG, atau WebP hingga 3 MB akan disimpan ke profil.</p>
                     </div>
                   </div>
                 )}

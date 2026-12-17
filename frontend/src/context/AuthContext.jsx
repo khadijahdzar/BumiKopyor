@@ -96,6 +96,36 @@ export function AuthProvider({ children }) {
     return result.user
   }, [])
 
+  const signInWithPassword = useCallback(async (email, password) => {
+    setAuthError('')
+    const result = await apiRequest('/api/auth/login-user', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
+
+    if (!result.user?.role) {
+      throw new Error('Respons login dari backend tidak valid.')
+    }
+
+    setUser(result.user)
+    return result.user
+  }, [])
+
+  const signUpWithPassword = useCallback(async (name, email, phone, password) => {
+    setAuthError('')
+    const result = await apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, phone, password }),
+    })
+
+    if (!result.user?.role) {
+      throw new Error('Respons pendaftaran dari backend tidak valid.')
+    }
+
+    setUser(result.user)
+    return result.user
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' })
@@ -113,9 +143,11 @@ export function AuthProvider({ children }) {
       isAuthLoading,
       authError,
       signInWithGoogle,
+      signInWithPassword,
+      signUpWithPassword,
       logout,
     }),
-    [user, isAuthLoading, authError, signInWithGoogle, logout],
+    [user, isAuthLoading, authError, signInWithGoogle, signInWithPassword, signUpWithPassword, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

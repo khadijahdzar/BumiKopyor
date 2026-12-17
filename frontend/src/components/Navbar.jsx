@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Leaf, ShoppingCart, User, LogOut, Shield } from 'lucide-react'
+import { Leaf, ShoppingCart, User, LogIn, LogOut, Shield } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useAuth } from '../context/AuthContext'
@@ -85,18 +85,17 @@ export default function Navbar() {
             )}
           </Link>
 
-          <Link
-            to="/profil"
-            className="flex h-9 items-center gap-1.5 rounded-full text-gray-600 transition hover:bg-[#65a30d]/10 hover:text-[#14452B]"
-            aria-label="Profil"
-            title="Profil"
-          >
-            <User className="h-4 w-4" />
-            <span className="hidden text-xs font-semibold sm:inline">Profil</span>
-          </Link>
-
           {user ? (
             <>
+              <Link
+                to="/profil"
+                className="flex h-9 items-center gap-1.5 rounded-full px-2 text-gray-600 transition hover:bg-[#65a30d]/10 hover:text-[#14452B]"
+                aria-label="Profil"
+                title="Profil"
+              >
+                <User className="h-4 w-4" />
+                <span className="hidden text-xs font-semibold sm:inline">Profil</span>
+              </Link>
               {isAdmin && (
                 <Link
                   to="/admin"
@@ -116,13 +115,22 @@ export default function Navbar() {
               </button>
             </>
           ) : (
-            <Link
-              to="/masuk"
-              className="flex h-9 items-center gap-1.5 rounded-full bg-[#65a30d] px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#4d7c0f]"
-            >
-              <User className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Masuk</span>
-            </Link>
+            <>
+              <Link
+                to="/daftar"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[10px] font-semibold text-gray-600 transition hover:bg-[#65a30d]/10 hover:text-[#14452B] sm:gap-1.5 sm:px-3 sm:text-xs"
+              >
+                <User className="h-3.5 w-3.5" />
+                <span>Daftar</span>
+              </Link>
+              <Link
+                to="/masuk"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#65a30d] px-2.5 text-[10px] font-semibold text-white shadow-sm transition hover:bg-[#4d7c0f] sm:gap-1.5 sm:px-3.5 sm:text-xs"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Masuk</span>
+              </Link>
+            </>
           )}
 
         </div>

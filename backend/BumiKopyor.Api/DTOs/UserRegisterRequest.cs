@@ -12,6 +12,8 @@ public class UserRegisterRequest
     [EmailAddress(ErrorMessage = "Format email tidak valid.")]
     public string Email { get; set; } = string.Empty;
 
+    public string? Phone { get; set; }
+
     [Required(ErrorMessage = "Password wajib diisi.")]
     [MinLength(6, ErrorMessage = "Password minimal 6 karakter.")]
     public string Password { get; set; } = string.Empty;

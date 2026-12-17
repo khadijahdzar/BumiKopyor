@@ -21,8 +21,11 @@
    ```
 
    Untuk produksi gunakan environment variables atau secret manager; jangan simpan secret di Git.
-4. Dari folder backend jalankan `dotnet run --launch-profile http`.
-5. Salin `frontend/.env.example` menjadi `frontend/.env`, isi `VITE_GOOGLE_CLIENT_ID`, lalu dari folder `frontend` jalankan `npm install` dan `npm run dev`.
+4. Buat OAuth 2.0 Client ID bertipe Web di Google Cloud Console dan tambahkan Authorized JavaScript origin `http://localhost:5173`. Google Identity Services memakai ID token credential, jadi frontend lokal tidak memerlukan client secret.
+5. Dari folder backend jalankan `dotnet run --launch-profile http`.
+6. Salin `frontend/.env.example` menjadi `frontend/.env`, isi `VITE_GOOGLE_CLIENT_ID` dengan Client ID yang sama, lalu dari folder `frontend` jalankan `npm install` dan `npm run dev`.
+
+Google Client ID backend harus sama dengan frontend. Atur `Google:ClientId` melalui User Secrets seperti di atas (atau environment variable `Google__ClientId`); `Google:AdminEmails` opsional untuk daftar email yang diberi role admin. Login Google mengembalikan sesi JWT melalui HttpOnly cookie dan membuat profil awal user pada MongoDB `users` saat login pertama. User yang belum login akan melihat opsi masuk Google atau email/password di `/profil`.
 
 Backend memakai `Frontend:BaseUrl` untuk URL kembali dari Midtrans dan `Cors:Origins` untuk origin frontend. Nilai development default adalah `http://localhost:5173`; atur `Frontend__BaseUrl` dan `Cors__Origins__0` untuk deployment. `VITE_API_BASE_URL` harus menunjuk ke URL backend.
 

@@ -293,6 +293,52 @@ public class AuthController : ControllerBase
             StringComparer.OrdinalIgnoreCase
         );
         string role = isAdmin ? "admin" : "user";
+        string normalizedEmail = googlePayload.Email.Trim().ToLowerInvariant();
+        var userFilter = Builders<User>.Filter.Eq(user => user.Email, normalizedEmail);
+        var userUpdate = Builders<User>.Update
+            .SetOnInsert(user => user.Name, displayName)
+            .SetOnInsert(user => user.Email, normalizedEmail)
+            .SetOnInsert(user => user.Role, role)
+            .SetOnInsert(user => user.AvatarUrl, googlePayload.Picture ?? string.Empty)
+            .SetOnInsert(user => user.CreatedAt, DateTime.UtcNow);
+        var userRecord = _users.FindOneAndUpdate(
+            userFilter,
+            userUpdate,
+            new FindOneAndUpdateOptions<User>
+            {
+                IsUpsert = true,
+                ReturnDocument = ReturnDocument.After
+            }
+        );
+        if (string.IsNullOrWhiteSpace(userRecord.Name) ||
+            (string.IsNullOrWhiteSpace(userRecord.AvatarUrl) &&
+             !string.IsNullOrWhiteSpace(googlePayload.Picture)))
+        {
+            var profileUpdate = Builders<User>.Update
+                .Set(
+                    user => user.Name,
+                    string.IsNullOrWhiteSpace(userRecord.Name)
+                        ? displayName
+                        : userRecord.Name
+                );
+            if (string.IsNullOrWhiteSpace(userRecord.AvatarUrl))
+            {
+                profileUpdate = profileUpdate.Set(
+                    user => user.AvatarUrl,
+                    googlePayload.Picture ?? string.Empty
+                );
+            }
+
+            _users.UpdateOne(userFilter, profileUpdate);
+            if (string.IsNullOrWhiteSpace(userRecord.Name))
+            {
+                userRecord.Name = displayName;
+            }
+            if (string.IsNullOrWhiteSpace(userRecord.AvatarUrl))
+            {
+                userRecord.AvatarUrl = googlePayload.Picture ?? string.Empty;
+            }
+        }
 
         var claims = new List<Claim>
         {
@@ -368,10 +414,10 @@ public class AuthController : ControllerBase
         {
             user = new
             {
-                id = googlePayload.Subject,
-                name = displayName,
-                email = googlePayload.Email,
-                picture = googlePayload.Picture,
+                id = userRecord.Id,
+                name = userRecord.Name,
+                email = userRecord.Email,
+                picture = userRecord.AvatarUrl,
                 role
             },
 
@@ -401,6 +447,7 @@ public class AuthController : ControllerBase
         {
             Name = name,
             Email = email,
+            Phone = request.Phone?.Trim() ?? string.Empty,
             Role = "user",
             CreatedAt = DateTime.UtcNow
         };
@@ -417,6 +464,7 @@ public class AuthController : ControllerBase
                 id = user.Id,
                 name = user.Name,
                 email = user.Email,
+                phone = user.Phone,
                 role = user.Role
             },
             message = "Pendaftaran berhasil."

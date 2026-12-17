@@ -1,13 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { BookOpen, ClipboardList, LayoutDashboard, Package, Users } from 'lucide-react'
 
-// BACKEND TODO:
-// Replace sample notification badges with role-protected counts for pending orders and partner applications.
 const ITEMS = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutDashboard, end: true },
   { to: '/admin/produk', label: 'Kelola Produk', icon: Package },
-  { to: '/admin/pesanan', label: 'Lihat Pesanan', icon: ClipboardList, badge: '12' },
-  { to: '/admin/mitra', label: 'Verifikasi Mitra', icon: Users, badge: '3' },
+  { to: '/admin/pesanan', label: 'Lihat Pesanan', icon: ClipboardList },
+  { to: '/admin/mitra', label: 'Verifikasi Mitra', icon: Users },
   { to: '/admin/edukasi', label: 'Update Edukasi', icon: BookOpen },
 ]
 
@@ -18,7 +16,7 @@ export default function AdminNavigation() {
       className="rounded-full border border-[#e5ebe5] bg-white p-1.5 shadow-[0_4px_20px_rgba(17,59,36,0.06)]"
     >
       <div className="scrollbar-none flex items-center gap-1 overflow-x-auto">
-        {ITEMS.map(({ to, label, icon: Icon, badge, end }) => (
+        {ITEMS.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -31,19 +29,10 @@ export default function AdminNavigation() {
               }`
             }
           >
-            {({ isActive }) => (
+            {() => (
               <>
                 <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                 <span>{label}</span>
-                {badge && (
-                  <span
-                    className={`min-w-4 rounded-full px-1 text-center text-[9px] leading-4 ${
-                      isActive ? 'bg-white/15 text-white' : 'bg-[#edf4ee] text-[#28633d]'
-                    }`}
-                  >
-                    {badge}
-                  </span>
-                )}
               </>
             )}
           </NavLink>
