@@ -9,3 +9,5 @@ build/
 node_modules/
 backend/*/bin/
 backend/*/obj/
+backup
+backend/bumikopyor.api/dockerfile
