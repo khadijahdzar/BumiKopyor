@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BumiKopyor.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a79f995da87c841450cf690e6f6c78fd6b6aaece")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f36e9342ffd9b1125a1d600ef6fb01c3af447d19")]
 [assembly: System.Reflection.AssemblyProductAttribute("BumiKopyor.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BumiKopyor.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
