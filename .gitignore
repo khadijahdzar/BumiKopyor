@@ -1,3 +1,4 @@
+
 node_modules/
 .env
 .env.*
@@ -11,3 +12,6 @@ backend/*/bin/
 backend/*/obj/
 backup
 backend/bumikopyor.api/dockerfile
+backend/*/publish/
+# Ignore backend configuration containing local secrets
+backend/BumiKopyor.Api/appsettings.json

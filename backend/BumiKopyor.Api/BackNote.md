@@ -120,3 +120,6 @@ dotnet user-secrets set "Midtrans:SignatureSecretKey" "ISI_SANDBOX_SIGNATURE_SEC
 dotnet user-secrets set "Midtrans:IsProduction" "false"
 
 5. profile,login,nav bar,checkout ,payment
+
+helnah 
+dotnet publish -c Release -o .\publish

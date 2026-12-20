@@ -1,3 +1,4 @@
+// BumiKopyor/frontend/src/App.jsx
 import { lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'

@@ -7,7 +7,7 @@
   },
   "AllowedHosts": "*",
   "MongoDB": {
-    "ConnectionString": "mongodb+srv://kopyor:eILfbUejIQODCyr1@bumikopyor.6ocycvk.mongodb.net/",
+    "ConnectionString": "mongodb+srv://kopyor:xxxxxxxxxx@bumikopyor.xxxxxxxxx.mongodb.net",
     "DatabaseName": "bumikopyor"
   }
 }

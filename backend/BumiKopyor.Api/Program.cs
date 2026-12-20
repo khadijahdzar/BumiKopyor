@@ -58,14 +58,16 @@ builder.Services.AddAntiforgery(options =>
 });
 
 // CORS untuk frontend React.
-var frontendOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
-    ?? ["http://localhost:5173"];
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
         policy
-            .WithOrigins(frontendOrigins)
+            .WithOrigins(
+                "http://localhost:5173",
+                "https://bumikopyor-gotowin.pages.dev",
+                "https://bumikopyor.pages.dev"
+            )
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -130,13 +132,13 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-using (var scope = app.Services.CreateScope())
+/* using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<MongoDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
         .CreateLogger("DatabaseSeeder");
     await DatabaseSeeder.SeedEmptyCollectionsAsync(dbContext, logger);
-}
+} */
 
 // HTTP pipeline
 if (app.Environment.IsDevelopment())
